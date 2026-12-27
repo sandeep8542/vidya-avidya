@@ -18,7 +18,7 @@ nav{display:flex;gap:18px;align-items:center}nav a{color:#475569;text-decoration
 .wrap{max-width:1100px;margin:auto;padding:0 22px 50px}
 .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:34px 0 16px}.section-head h2{margin:0;font-size:25px;color:var(--navy)}.section-head p{margin:5px 0 0;color:var(--muted);font-size:14px}
 .search{width:100%;max-width:360px;padding:13px 15px;border:1px solid var(--line);border-radius:11px;font-size:15px;background:white;outline:none}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
 .card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;text-decoration:none;color:inherit;display:block;transition:.15s}
 .card:hover{transform:translateY(-2px);box-shadow:0 10px 25px #14213d12;border-color:#c9d7f8}
 .icon{width:42px;height:42px;border-radius:12px;background:#edf3ff;display:grid;place-items:center;font-size:21px;margin-bottom:13px}
@@ -44,16 +44,14 @@ footer{text-align:center;padding:24px;color:#7b8798;font-size:13px;border-top:1p
 </section>
 <main class="wrap">
   <div class="section-head" id="subjects">
-    <div><h2>Explore subjects</h2><p>Choose a subject to open its shared notes folder.</p></div>
+    <div><h2>Explore subjects</h2><p>Choose a category to open its shared notes folder.</p></div>
     <input class="search" id="search" type="search" placeholder="Search subjects..." aria-label="Search subjects">
   </div>
   <div class="grid" id="subjectGrid">
-    <a class="card subject" data-name="computer science" href="#" data-link="COMPUTER_SCIENCE_FOLDER_LINK"><div class="icon">💻</div><h3>Computer Science</h3><p>Programming, computer fundamentals and technical notes.</p></a>
-    <a class="card subject" data-name="mathematics" href="#" data-link="MATHEMATICS_FOLDER_LINK"><div class="icon">📐</div><h3>Mathematics</h3><p>Formulas, solved examples and practice material.</p></a>
-    <a class="card subject" data-name="physics" href="#" data-link="PHYSICS_FOLDER_LINK"><div class="icon">⚛️</div><h3>Physics</h3><p>Concepts, diagrams and revision notes.</p></a>
-    <a class="card subject" data-name="chemistry" href="#" data-link="CHEMISTRY_FOLDER_LINK"><div class="icon">🧪</div><h3>Chemistry</h3><p>Study material, reactions and quick revision.</p></a>
-    <a class="card subject" data-name="english" href="#" data-link="ENGLISH_FOLDER_LINK"><div class="icon">📖</div><h3>English</h3><p>Grammar, literature and language resources.</p></a>
-    <a class="card subject" data-name="general knowledge" href="#" data-link="GENERAL_KNOWLEDGE_FOLDER_LINK"><div class="icon">🌍</div><h3>General Knowledge</h3><p>General studies and reference material.</p></a>
+    <a class="card subject" data-name="philosophy" href="https://drive.google.com/drive/folders/1zZLDKZ9xddcyxQZ0hiTAODJqEfNBW7wt?usp=sharing"><div class="icon">📚</div><h3>Philosophy</h3><p>Ideas, thinkers, wisdom traditions and fundamental questions.</p></a>
+    <a class="card subject" data-name="psychology" href="https://drive.google.com/drive/folders/1dq5P5L7XRYnvoJFgj95JG-pWSJecOqA-?usp=sharing"><div class="icon">🧠</div><h3>Psychology</h3><p>Human behaviour, mind, emotions and mental processes.</p></a>
+    <a class="card subject" data-name="neuroscience" href="https://drive.google.com/drive/folders/1ycReSlKW61ZZsSetLZJJiRWnx6FSNa2R?usp=sharing"><div class="icon">🔬</div><h3>Neuroscience</h3><p>The brain, nervous system and science of the mind.</p></a>
+    <a class="card subject" data-name="general" href="https://drive.google.com/drive/folders/1N4kGyC5fAPmfRxpjwm--lsQIbW0AqDTE?usp=sharing"><div class="icon">📁</div><h3>General</h3><p>Other useful learning resources and shared notes.</p></a>
   </div>
   <section class="actions" id="contribute">
     <div class="action"><div class="icon">📤</div><h3>Share your notes</h3><p>Contribute PDFs, photos of handwritten notes or documents. Submissions can be reviewed before being added to the public library.</p><a class="btn" id="uploadBtn" href="#" target="_blank" rel="noopener">Submit notes</a></div>
@@ -64,7 +62,7 @@ footer{text-align:center;padding:24px;color:#7b8798;font-size:13px;border-top:1p
 <footer>© <span id="year"></span> Vidya-Avidya · Knowledge grows when it is shared.</footer>
 <script>
 document.getElementById('year').textContent=new Date().getFullYear();
-document.querySelectorAll('.subject').forEach(card=>{const link=card.dataset.link;if(link && !link.endsWith('_FOLDER_LINK'))card.href=link;else card.addEventListener('click',e=>{e.preventDefault();alert('This subject folder will be connected when your Google Drive links are added.');});});
+document.querySelectorAll('.subject').forEach(card=>{card.target='_blank';card.rel='noopener';});
 const formLink='GOOGLE_FORM_LINK';
 const upload=document.getElementById('uploadBtn');
 if(formLink && formLink!=='GOOGLE_FORM_LINK')upload.href=formLink;
