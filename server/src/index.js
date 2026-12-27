@@ -19,7 +19,7 @@ const TYPES=new Set(['application/pdf','image/jpeg','image/png','image/webp','ap
 const appOrigin=(process.env.APP_ORIGIN||'https://vidya-avidya.onrender.com').replace(/\/+$/,'');
 const origins=new Set([appOrigin,...(process.env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
 app.disable('x-powered-by');
-app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'},contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'","'unsafe-inline'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'",'data:','blob:'],fontSrc:["'self'",'data:'],objectSrc:["'none'"],baseUri:["'self'"],frameAncestors:["'self'"]}}}));
+app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'},contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'","'unsafe-inline'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'",'data:','blob:'],frameSrc:["'self'",'blob:'],fontSrc:["'self'",'data:'],objectSrc:["'none'"],baseUri:["'self'"],frameAncestors:["'self'"]}}}));
 app.use(cors({origin(o,cb){if(!o||o==='null'||origins.has(o))return cb(null,true);cb(new Error('Origin not allowed'));},methods:['GET','POST','PATCH','OPTIONS'],allowedHeaders:['Content-Type','Authorization']}));
 app.use(express.json({limit:'32kb'}));
 const PUBLIC_DIR=new URL('../public/',import.meta.url).pathname;
