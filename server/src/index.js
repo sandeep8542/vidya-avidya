@@ -16,10 +16,11 @@ const app=express(), PORT=Number(process.env.PORT||8080), DB=process.env.DB_NAME
 const MAX_MB=Math.min(Number(process.env.MAX_FILE_MB||15),20), MAX_BYTES=MAX_MB*1024*1024;
 const CATS=new Set(['philosophy','psychology','neuroscience','general']);
 const TYPES=new Set(['application/pdf','image/jpeg','image/png','image/webp','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
-const origins=(process.env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);
+const appOrigin=(process.env.APP_ORIGIN||'https://vidya-avidya.onrender.com').replace(/\\/+$/,'');
+const origins=new Set([appOrigin,...(process.env.ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
 app.disable('x-powered-by');
 app.use(helmet({crossOriginResourcePolicy:{policy:'cross-origin'},contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'","'unsafe-inline'"],styleSrc:["'self'","'unsafe-inline'"],imgSrc:["'self'",'data:','blob:'],fontSrc:["'self'",'data:'],objectSrc:["'none'"],baseUri:["'self'"],frameAncestors:["'self'"]}}}));
-app.use(cors({origin(o,cb){if(!o||o==='null'||origins.includes(o))return cb(null,true);cb(new Error('Origin not allowed'));},methods:['GET','POST','PATCH','OPTIONS'],allowedHeaders:['Content-Type','Authorization']}));
+app.use(cors({origin(o,cb){if(!o||o==='null'||origins.has(o))return cb(null,true);cb(new Error('Origin not allowed'));},methods:['GET','POST','PATCH','OPTIONS'],allowedHeaders:['Content-Type','Authorization']}));
 app.use(express.json({limit:'32kb'}));
 const PUBLIC_DIR=new URL('../public/',import.meta.url).pathname;
 app.use(express.static(PUBLIC_DIR));
