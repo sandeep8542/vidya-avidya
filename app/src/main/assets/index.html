@@ -1,68 +1,68 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vidya-Avidya | Study Notes Library</title>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vidya-Avidya | Knowledge Library</title>
+<script src="config.js"></script>
 <style>
 :root{--blue:#2457c5;--navy:#14213d;--ink:#172033;--muted:#64748b;--bg:#f5f7fb;--line:#e5eaf2}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
-.nav{max-width:1100px;margin:auto;padding:13px 22px;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{font-size:21px;font-weight:800;color:var(--navy);letter-spacing:-.6px;white-space:nowrap}.brand span{color:var(--blue)}
-nav{display:flex;gap:18px;align-items:center}nav a{color:#475569;text-decoration:none;font-weight:600;font-size:14px}
-.btn{display:inline-block;background:var(--blue);color:white!important;padding:11px 17px;border-radius:10px;text-decoration:none;font-weight:700;border:0;cursor:pointer}.btn.disabled{background:#e8edf5;color:#64748b!important;cursor:not-allowed;pointer-events:none}
-.hero{max-width:1100px;margin:28px auto 22px;padding:clamp(28px,5vw,48px);border-radius:22px;background:linear-gradient(120deg,#14213d,#2457c5);color:white;overflow:hidden;box-shadow:0 14px 34px #14213d18}
-.hero h1{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0 0 14px;letter-spacing:-1.5px}.hero p{font-size:17px;line-height:1.6;color:#e4ecff;max-width:620px;margin:0 0 23px}
-.hero .tag{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:#c8d8ff;font-weight:800;margin-bottom:14px}
-.wrap{max-width:1100px;margin:auto;padding:0 22px 50px}
-.section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:34px 0 16px}.section-head h2{margin:0;font-size:25px;color:var(--navy)}.section-head p{margin:5px 0 0;color:var(--muted);font-size:14px}
-.search{width:100%;max-width:360px;padding:13px 15px;border:1px solid var(--line);border-radius:11px;font-size:15px;background:white;outline:none}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
-.card{background:white;border:1px solid var(--line);border-radius:16px;padding:21px;text-decoration:none;color:inherit;display:block;transition:transform .15s,box-shadow .15s;min-height:150px}
-.card:hover{transform:translateY(-2px);box-shadow:0 10px 25px #14213d12;border-color:#c9d7f8}
-.icon{width:42px;height:42px;border-radius:12px;background:#edf3ff;display:grid;place-items:center;font-size:21px;margin-bottom:13px}
-.card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:28px}
-.action{padding:22px;border-radius:16px;background:white;border:1px solid var(--line);box-shadow:0 5px 18px #14213d08}.action h3{margin:0 0 7px}.action p{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 15px}
-.note{margin-top:22px;padding:15px 17px;border-radius:12px;background:#eef4ff;color:#38527f;font-size:13px;line-height:1.55}
-footer{text-align:center;padding:24px;color:#7b8798;font-size:13px;border-top:1px solid var(--line);background:white}
-@media(max-width:720px){nav a:not(.btn){display:none}.nav{padding:12px 17px;min-height:60px}.brand{font-size:20px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.actions{grid-template-columns:1fr}.hero{margin:18px 14px;padding:30px 22px;border-radius:20px}.wrap{padding-left:14px;padding-right:14px}.card{padding:17px;min-height:156px}.card h3{font-size:16px}.card p{font-size:13px}}
-@media(max-width:430px){.grid{grid-template-columns:1fr}.section-head{align-items:stretch;flex-direction:column}.search{max-width:none}}
-</style>
-</head>
-<body>
-<header><div class="nav">
-  <div class="brand">Vidya<span>-</span>Avidya</div>
-  <nav><a href="#subjects">Browse notes</a><a href="#contribute">Contribute</a><a class="btn" href="#subjects">Explore library</a></nav>
-</div></header>
-<section class="hero">
-  <div class="tag">A community study library</div>
-  <h1>Learn. Share.<br>Grow together.</h1>
-  <p>Find useful study notes, handwritten material, PDFs and learning resources shared by students. Have something helpful? Contribute and support other learners.</p>
-  <a class="btn" href="#subjects">Browse notes</a>
-</section>
+header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}.nav{max-width:1050px;margin:auto;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:21px;font-weight:850;color:var(--navy)}.brand span{color:var(--blue)}.nav button{border:0;background:var(--blue);color:#fff;padding:11px 15px;border-radius:12px;font-weight:700}
+.hero{max-width:1050px;margin:22px auto;padding:clamp(26px,5vw,46px);border-radius:24px;background:linear-gradient(120deg,#14213d,#2457c5);color:#fff}.eyebrow{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#c8d8ff;font-weight:800}.hero h1{font-size:clamp(34px,6vw,54px);line-height:1.04;letter-spacing:-1.5px;margin:15px 0}.hero p{line-height:1.6;color:#e4ecff;max-width:620px}
+.wrap{max-width:1050px;margin:auto;padding:0 20px 45px}.head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:32px 0 16px}.head h2{margin:0;color:var(--navy);font-size:25px}.head p{margin:5px 0 0;color:var(--muted);font-size:14px}
+input,select{font:inherit}.search,.field{padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;width:100%;min-width:0}.search{max-width:340px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.subject{border:1px solid var(--line);background:#fff;border-radius:17px;padding:20px;cursor:pointer;min-height:145px}.subject:hover{border-color:#b8caf3;box-shadow:0 8px 22px #14213d10}.ico{width:44px;height:44px;border-radius:13px;background:#edf3ff;display:grid;place-items:center;font-size:22px;margin-bottom:12px}.subject h3{margin:0 0 6px}.subject p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:22px}.panel h3{margin:0 0 7px}.muted{color:var(--muted);font-size:14px;line-height:1.5}
+.btn{border:0;border-radius:11px;padding:12px 16px;background:var(--blue);color:white;font-weight:750;cursor:pointer}.btn.secondary{background:#edf2fb;color:#243b68}.btn.danger{background:#b42318}.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;align-items:center;gap:12px}.file{padding:13px 0;border-bottom:1px solid var(--line)}.file:last-child{border:0}.file .meta{flex:1;min-width:0}.file strong{display:block;overflow-wrap:anywhere}.small{font-size:12px;color:var(--muted);margin-top:4px}.actions{display:flex;gap:8px;flex-wrap:wrap}.hidden{display:none!important}.status{margin:12px 0;padding:12px;border-radius:10px;background:#eef4ff;color:#244477;font-size:14px}.status.error{background:#fff0ef;color:#9f241b}
+.viewer{width:100%;height:72vh;border:1px solid var(--line);border-radius:12px;background:#fff}.back{border:0;background:transparent;color:var(--blue);font-weight:700;padding:8px 0;cursor:pointer}
+footer{text-align:center;padding:24px;color:#7b8798;font-size:13px}
+@media(max-width:650px){.hero{margin:14px;padding:28px 21px;border-radius:20px}.wrap{padding:0 14px 35px}.grid{gap:10px}.subject{padding:16px;min-height:150px}.subject h3{font-size:16px}.head{align-items:stretch;flex-direction:column}.search{max-width:none}.panel{padding:16px}.nav{padding:12px 15px}}
+</style></head><body>
+<header><div class="nav"><div class="brand">Vidya<span>-</span>Avidya</div><button id="exploreBtn">Explore library</button></div></header>
+<section class="hero"><div class="eyebrow">A community study library</div><h1>Learn. Share.<br>Grow together.</h1><p>Explore useful notes, handwritten material and learning resources shared by students. Contribute your own work and help others learn.</p><button class="btn" onclick="document.getElementById('subjects').scrollIntoView({behavior:'smooth'})">Browse notes</button></section>
 <main class="wrap">
-  <div class="section-head" id="subjects">
-    <div><h2>Explore subjects</h2><p>Choose a category to open its shared notes folder.</p></div>
-    <input class="search" id="search" type="search" placeholder="Search subjects..." aria-label="Search subjects">
-  </div>
-  <div class="grid" id="subjectGrid">
-    <a class="card subject" data-name="philosophy" href="https://drive.google.com/drive/folders/1zZLDKZ9xddcyxQZ0hiTAODJqEfNBW7wt?usp=sharing"><div class="icon">📚</div><h3>Philosophy</h3><p>Ideas, thinkers, wisdom traditions and fundamental questions.</p></a>
-    <a class="card subject" data-name="psychology" href="https://drive.google.com/drive/folders/1dq5P5L7XRYnvoJFgj95JG-pWSJecOqA-?usp=sharing"><div class="icon">🧠</div><h3>Psychology</h3><p>Human behaviour, mind, emotions and mental processes.</p></a>
-    <a class="card subject" data-name="neuroscience" href="https://drive.google.com/drive/folders/1ycReSlKW61ZZsSetLZJJiRWnx6FSNa2R?usp=sharing"><div class="icon">🔬</div><h3>Neuroscience</h3><p>The brain, nervous system and science of the mind.</p></a>
-    <a class="card subject" data-name="general" href="https://drive.google.com/drive/folders/1N4kGyC5fAPmfRxpjwm--lsQIbW0AqDTE?usp=sharing"><div class="icon">📁</div><h3>General</h3><p>Other useful learning resources and shared notes.</p></a>
-  </div>
-  <section class="actions" id="contribute">
-    <div class="action"><div class="icon">📤</div><h3>Share your notes</h3><p>Contribute PDFs, photos of handwritten notes or documents. Submissions can be reviewed before being added to the public library.</p><a class="btn" id="uploadBtn" href="https://docs.google.com/forms/d/e/1FAIpQLSfkO4MchOmBnNpLYjmlQ3g2D5nJ-nqVNA8l545-_KNP32K9Sw/viewform" target="_blank" rel="noopener">Submit notes</a></div>
-    <div class="action"><div class="icon">📚</div><h3>How it works</h3><p>Browse a subject, open its shared folder, preview available files and download the materials you need.</p><a class="btn" href="#subjects">Find notes</a></div>
-  </section>
-  <div class="note"><strong>Contribution guidelines:</strong> Upload only notes you created or have permission to share. Avoid personal information, copyrighted books and unsafe files. Submissions should be checked by the site owner before public sharing.</div>
-</main>
-<footer>© <span id="year"></span> Vidya-Avidya · Knowledge grows when it is shared.</footer>
+<section id="home">
+<div class="head" id="subjects"><div><h2>Explore subjects</h2><p>Choose a category to browse approved documents.</p></div><input id="search" class="search" placeholder="Search subjects..." type="search"></div>
+<div class="grid" id="subjectGrid">
+<div class="subject" data-cat="philosophy"><div class="ico">📚</div><h3>Philosophy</h3><p>Ideas, thinkers, wisdom traditions and fundamental questions.</p></div>
+<div class="subject" data-cat="psychology"><div class="ico">🧠</div><h3>Psychology</h3><p>Human behaviour, mind, emotions and mental processes.</p></div>
+<div class="subject" data-cat="neuroscience"><div class="ico">🔬</div><h3>Neuroscience</h3><p>The brain, nervous system and science of the mind.</p></div>
+<div class="subject" data-cat="general"><div class="ico">📁</div><h3>General</h3><p>Other useful learning resources and shared notes.</p></div>
+</div>
+<div class="panel"><h3>Share your notes</h3><p class="muted">Upload a PDF, image or DOCX directly from your phone. Every submission is reviewed before publication.</p>
+<div class="row" style="margin:12px 0;flex-wrap:wrap"><select id="uploadCategory" class="field" style="flex:1"><option value="philosophy">Philosophy</option><option value="psychology">Psychology</option><option value="neuroscience">Neuroscience</option><option value="general">General</option></select><input id="fileInput" class="field" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.docx" style="flex:2"></div>
+<button id="uploadButton" class="btn">Submit for approval</button><div id="uploadStatus" class="status hidden" aria-live="polite"></div></div>
+<div class="panel"><h3>Admin access</h3><p class="muted">Library administrator: sign in to review pending submissions.</p><button class="btn secondary" id="adminOpen">Open admin panel</button></div>
+</section>
+<section id="library" class="hidden"><button class="back" id="backHome">← All subjects</button><div class="head"><div><h2 id="categoryTitle">Documents</h2><p class="muted">Approved learning resources</p></div><input id="docSearch" class="search" placeholder="Search documents..." type="search"></div><div id="documentList" class="panel"></div></section>
+<section id="viewerSection" class="hidden"><button class="back" id="backLibrary">← Back to documents</button><h2 id="viewerTitle"></h2><iframe id="pdfViewer" class="viewer" title="Document viewer"></iframe></section>
+<section id="admin" class="hidden"><button class="back" id="adminBack">← Back to library</button><div class="panel"><h2>Admin panel</h2><div id="loginBox"><p class="muted">Enter your administrator password.</p><input id="adminPassword" class="field" type="password" autocomplete="current-password" placeholder="Admin password"><button id="loginButton" class="btn" style="margin-top:10px">Sign in</button></div><div id="queueBox" class="hidden"><div class="row" style="justify-content:space-between"><h3>Pending submissions</h3><button id="logoutButton" class="btn secondary">Sign out</button></div><div id="pendingList"></div></div><div id="adminStatus" class="status hidden"></div></div></section>
+</main><footer>© <span id="year"></span> Vidya-Avidya · Knowledge grows when it is shared.</footer>
 <script>
-document.getElementById('year').textContent=new Date().getFullYear();
-document.querySelectorAll('.subject').forEach(card=>{card.target='_blank';card.rel='noopener';});
-document.getElementById('search').addEventListener('input',e=>{const q=e.target.value.toLowerCase().trim();document.querySelectorAll('.subject').forEach(c=>{c.style.display=c.dataset.name.includes(q)?'block':'none';});});
-</script>
-</body></html>
+const API=(window.VIDYA_API_BASE_URL||'').replace(/\/$/,'');
+const $=id=>document.getElementById(id);
+const categories={philosophy:'Philosophy',psychology:'Psychology',neuroscience:'Neuroscience',general:'General'};
+let currentCategory='',currentDocs=[],adminToken='',lastView='home';
+$('year').textContent=new Date().getFullYear();
+function show(id){['home','library','viewerSection','admin'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
+function status(id,msg,error=false){$(id).textContent=msg;$(id).classList.remove('hidden','error');if(error)$(id).classList.add('error');}
+function api(path){if(!API)throw new Error('The API has not been configured yet. Deploy the backend and set config.js first.');return API+path;}
+async function request(path,opts={}){const r=await fetch(api(path),opts);let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||'Request failed');return data;}
+document.querySelectorAll('.subject').forEach(el=>el.addEventListener('click',()=>openCategory(el.dataset.cat)));
+$('search').addEventListener('input',e=>document.querySelectorAll('.subject').forEach(el=>el.classList.toggle('hidden',!el.dataset.cat.includes(e.target.value.toLowerCase().trim()))));
+$('exploreBtn').onclick=()=> $('subjects').scrollIntoView({behavior:'smooth'});
+async function openCategory(cat){currentCategory=cat;$('categoryTitle').textContent=categories[cat];$('docSearch').value='';show('library');$('documentList').innerHTML='<p class="muted">Loading documents...</p>';try{const data=await request('/api/documents?category='+encodeURIComponent(cat));currentDocs=data.documents;renderDocs();}catch(e){$('documentList').textContent=e.message;}}
+function renderDocs(){const q=$('docSearch').value.toLowerCase();const docs=currentDocs.filter(d=>d.name.toLowerCase().includes(q));$('documentList').innerHTML=docs.length?'':'<p class="muted">No approved documents here yet. Check back soon.</p>';docs.forEach(d=>{const row=document.createElement('div');row.className='file row';const icon=document.createElement('div');icon.textContent=d.mimeType==='application/pdf'?'📕':'📄';const meta=document.createElement('div');meta.className='meta';const name=document.createElement('strong');name.textContent=d.name;const small=document.createElement('div');small.className='small';small.textContent=(d.mimeType||'File')+' · '+(d.size/1024/1024).toFixed(2)+' MB';meta.append(name,small);const actions=document.createElement('div');actions.className='actions';const open=document.createElement('button');open.className='btn secondary';open.textContent='Open';open.onclick=()=>viewDoc(d);const download=document.createElement('button');download.className='btn';download.textContent='Download';download.onclick=()=>window.open(api(d.url)+'?download=1','_blank');actions.append(open,download);row.append(icon,meta,actions);$('documentList').append(row);});}
+$('docSearch').oninput=renderDocs;
+function viewDoc(d){lastView='library';$('viewerTitle').textContent=d.name;$('pdfViewer').src=api(d.url);show('viewerSection');}
+$('backHome').onclick=()=>show('home');$('backLibrary').onclick=()=>show('library');
+$('uploadButton').onclick=async()=>{const f=$('fileInput').files[0],cat=$('uploadCategory').value;if(!f)return status('uploadStatus','Choose a file first.',true);if(f.size>15*1024*1024)return status('uploadStatus','Maximum upload size is 15 MB.',true);const form=new FormData();form.append('file',f);form.append('category',cat);$('uploadButton').disabled=true;try{const d=await request('/api/documents',{method:'POST',body:form});status('uploadStatus',d.message+' Reference: '+d.id);$('fileInput').value='';}catch(e){status('uploadStatus',e.message,true);}finally{$('uploadButton').disabled=false;}};
+$('adminOpen').onclick=()=>{show('admin');$('loginBox').classList.remove('hidden');$('queueBox').classList.add('hidden');$('adminStatus').classList.add('hidden');};
+$('adminBack').onclick=()=>show('home');
+$('loginButton').onclick=async()=>{try{const d=await request('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('adminPassword').value})});adminToken=d.token;$('adminPassword').value='';$('loginBox').classList.add('hidden');$('queueBox').classList.remove('hidden');await loadPending();}catch(e){status('adminStatus',e.message,true);}};
+async function adminRequest(path,opts={}){return request(path,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+adminToken}});}
+async function loadPending(){const data=await adminRequest('/api/admin/pending');const list=$('pendingList');list.innerHTML=data.documents.length?'':'<p class="muted">No pending submissions.</p>';data.documents.forEach(d=>{const row=document.createElement('div');row.className='file';const title=document.createElement('strong');title.textContent=d.name;const info=document.createElement('div');info.className='small';info.textContent=categories[d.category]+' · '+(d.size/1024/1024).toFixed(2)+' MB';const actions=document.createElement('div');actions.className='actions';[['approve','Approve','btn'],['reject','Reject','btn danger']].forEach(([action,label,cls])=>{const b=document.createElement('button');b.className=cls;b.textContent=label;b.onclick=()=>moderate(d.id,action,b);actions.append(b);});row.append(title,info,actions);list.append(row);});}
+async function moderate(id,action,button){button.disabled=true;try{await adminRequest('/api/admin/documents/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});await loadPending();}catch(e){status('adminStatus',e.message,true);button.disabled=false;}}
+$('logoutButton').onclick=()=>{adminToken='';$('queueBox').classList.add('hidden');$('loginBox').classList.remove('hidden');};
+</script></body></html>
