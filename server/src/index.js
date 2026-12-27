@@ -9,6 +9,7 @@ import jwt from 'jsonwebtoken';
 import { MongoClient, GridFSBucket, ObjectId } from 'mongodb';
 import { Readable } from 'node:stream';
 import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -83,11 +84,15 @@ const db = client.db(DB);
 const users = db.collection('users');
 const authTokens = db.collection('auth_tokens');
 const downloads = db.collection('downloads');
+const authTokens = db.collection('auth_tokens');
+const downloads = db.collection('downloads');
 const bucket = new GridFSBucket(db, { bucketName: 'documents' });
 const files = db.collection('documents.files');
 await Promise.all([
   files.createIndex({ 'metadata.status': 1, 'metadata.category': 1, uploadDate: -1 }),
   users.createIndex({ email: 1 }, { unique: true }),
+  authTokens.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+  downloads.createIndex({ memberId: 1, downloadedAt: -1 }),
   authTokens.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   downloads.createIndex({ memberId: 1, downloadedAt: -1 })
 ]);
@@ -119,6 +124,13 @@ function admin(req, res, next) {
   }
 }
 const signMember = id => jwt.sign({ role: 'user' }, process.env.JWT_SECRET, { subject: id, expiresIn: '7d', algorithm: 'HS256' });
+const hashToken = value => createHash('sha256').update(value).digest('hex');
+const sendEmail = async (to, subject, html) => {
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
+  const response = await fetch('https://api.resend.com/emails', { method:'POST', headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'}, body:JSON.stringify({from:process.env.EMAIL_FROM,to,subject,html}) });
+  if (!response.ok) { console.error('Email provider rejected a message:', response.status); throw new Error('Email delivery is temporarily unavailable.'); }
+  return true;
+};
 const hashToken = value => createHash('sha256').update(value).digest('hex');
 const sendEmail = async (to, subject, html) => {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
@@ -227,6 +239,42 @@ app.delete('/api/admin/documents/:id',admin,asyncRoute(async(req,res)=>{
   await bucket.delete(id);res.json({message:'Document permanently deleted.'});
 }));
 
+
+app.post('/api/auth/verify',authLimit,asyncRoute(async(req,res)=>{
+ const raw=String(req.body?.token||'');if(!/^[a-f0-9]{64}$/.test(raw))return res.status(400).json({error:'Invalid or expired verification link.'});
+ const record=await authTokens.findOneAndDelete({tokenHash:hashToken(raw),type:'verify',expiresAt:{$gt:new Date()}});
+ if(!record)return res.status(400).json({error:'This verification link is invalid or has expired.'});
+ await users.updateOne({_id:record.userId},{$set:{isVerified:true,verifiedAt:new Date()}});
+ const user=await users.findOne({_id:record.userId});res.json({token:signMember(user._id.toString()),user:{name:user.name,email:user.email}});
+}));
+app.post('/api/auth/forgot-password',authLimit,asyncRoute(async(req,res)=>{
+ const email=String(req.body?.email||'').trim().toLowerCase(),user=await users.findOne({email});
+ if(user&&process.env.RESEND_API_KEY&&process.env.EMAIL_FROM){const raw=randomBytes(32).toString('hex');await authTokens.insertOne({tokenHash:hashToken(raw),userId:user._id,type:'reset',expiresAt:new Date(Date.now()+3600000)});const link=appOrigin+'/reset-password.html?token='+raw;await sendEmail(email,'Reset your Vidya-Avidya password','<p><a href="'+link+'">Reset password</a></p><p>This link expires in one hour.</p>');}
+ res.json({message:'If an account exists for that email, password reset instructions will be sent.'});
+}));
+app.post('/api/auth/reset-password',authLimit,asyncRoute(async(req,res)=>{
+ const raw=String(req.body?.token||''),password=typeof req.body?.password==='string'?req.body.password:'';
+ if(!/^[a-f0-9]{64}$/.test(raw)||password.length<10||password.length>128)return res.status(400).json({error:'Use a valid reset link and a password between 10 and 128 characters.'});
+ const record=await authTokens.findOneAndDelete({tokenHash:hashToken(raw),type:'reset',expiresAt:{$gt:new Date()}});
+ if(!record)return res.status(400).json({error:'This reset link is invalid or has expired.'});
+ await users.updateOne({_id:record.userId},{$set:{passwordHash:await bcrypt.hash(password,12),passwordChangedAt:new Date()}});
+ await authTokens.deleteMany({userId:record.userId,type:'reset'});res.json({message:'Password updated. You can now sign in.'});
+}));
+app.get('/api/member/dashboard',member,asyncRoute(async(req,res)=>{
+ const user=await users.findOne({_id:new ObjectId(req.memberId)},{projection:{name:1,email:1,createdAt:1,isVerified:1}});if(!user)return res.status(404).json({error:'Account not found.'});
+ const [mine,pending,approved,rejected,history]=await Promise.all([files.find({'metadata.ownerId':req.memberId}).sort({uploadDate:-1}).limit(100).toArray(),files.countDocuments({'metadata.ownerId':req.memberId,'metadata.status':'pending'}),files.countDocuments({'metadata.ownerId':req.memberId,'metadata.status':'approved'}),files.countDocuments({'metadata.ownerId':req.memberId,'metadata.status':'rejected'}),downloads.find({memberId:req.memberId}).sort({downloadedAt:-1}).limit(20).toArray()]);
+ res.json({user:{name:user.name,email:user.email,createdAt:user.createdAt,isVerified:user.isVerified!==false},stats:{uploads:mine.length,pending,approved,rejected},uploads:mine.map(x=>({id:x._id.toString(),name:x.metadata?.originalName||x.filename,category:x.metadata?.category,status:x.metadata?.status,reason:x.metadata?.rejectionReason||'',uploadedAt:x.uploadDate})),downloads:history.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
+}));
+app.get('/api/admin/overview',admin,asyncRoute(async(_req,res)=>{
+ const [members,approved,pending,rejected,downloadCount]=await Promise.all([users.countDocuments({}),files.countDocuments({'metadata.status':'approved'}),files.countDocuments({'metadata.status':'pending'}),files.countDocuments({'metadata.status':'rejected'}),downloads.countDocuments({})]);res.json({members,approved,pending,rejected,downloads:downloadCount});
+}));
+app.get('/api/admin/members',admin,asyncRoute(async(req,res)=>{
+ const page=Math.max(1,Number(req.query.page)||1),list=await users.find({}, {projection:{name:1,email:1,createdAt:1,isVerified:1}}).sort({createdAt:-1}).skip((page-1)*50).limit(50).toArray();res.json({members:list.map(u=>({id:u._id.toString(),name:u.name,email:u.email,createdAt:u.createdAt,isVerified:u.isVerified!==false}))});
+}));
+app.delete('/api/admin/documents/:id',admin,asyncRoute(async(req,res)=>{
+ if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});const id=new ObjectId(req.params.id);if(!await files.findOne({_id:id}))return res.status(404).json({error:'Document not found.'});await bucket.delete(id);res.json({message:'Document permanently deleted.'});
+}));
+
 app.get('/api/admin/me', admin, (_req, res) => res.json({ role: 'admin' }));
 app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }), asyncRoute(async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -293,6 +341,7 @@ async function sendDocument(req, res, adminOnly = false) {
   if (!adminOnly) query['metadata.status'] = 'approved';
   const file = await files.findOne(query);
   if (!file) return res.status(404).json({ error: 'Document not found.' });
+  if (!adminOnly) await downloads.insertOne({memberId:req.memberId,documentId:file._id,name:file.metadata?.originalName||file.filename,downloadedAt:new Date()});
   const mime = TYPES.has(file.metadata?.mimeType) ? file.metadata.mimeType : 'application/octet-stream';
   const filename = String(file.metadata?.originalName || file.filename || 'document').replace(/[\r\n"]/g, '_');
   res.set({
