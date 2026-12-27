@@ -283,24 +283,37 @@ app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHea
 }));
 
 app.get('/api/documents', member, asyncRoute(async (req, res) => {
-  const category=String(req.query.category||'').toLowerCase(); if(category&&!CATS.has(category))return res.status(400).json({error:'Invalid category.'});
-  const page=Math.max(1,Math.min(10000,Number(req.query.page)||1)),limit=30,q=String(req.query.q||'').trim().slice(0,100),sortKey=String(req.query.sort||'newest');
-  const filter={'metadata.status':'approved'}; if(category)filter['metadata.category']=category;
-  if(q){const escaped=q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const category = String(req.query.category || '').toLowerCase();
   if (category && !CATS.has(category)) return res.status(400).json({ error: 'Invalid category.' });
+  const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
+  const limit = 30;
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  const sortKey = String(req.query.sort || 'newest');
   const filter = { 'metadata.status': 'approved' };
   if (category) filter['metadata.category'] = category;
-  const documents = await files.find(filter).sort({ uploadDate: -1 }).limit(200).toArray();
-  res.json({ documents: documents.map(file => ({
-    id: file._id.toString(), name: file.metadata?.originalName || file.filename,
-    category: file.metadata?.category, mimeType: file.metadata?.mimeType,
-    size: file.length, uploadedAt: file.uploadDate, url: '/api/documents/' + file._id + '/content'
-  })) });
-}));');filter.$or=[{filename:{$regex:escaped,$options:'i'}},{'metadata.originalName':{$regex:escaped,$options:'i'}},{'metadata.description':{$regex:escaped,$options:'i'}},{'metadata.authorName':{$regex:escaped,$options:'i'}}];}
-  const sort=sortKey==='oldest'?{uploadDate:1}:sortKey==='name'?{'metadata.originalName':1}:{uploadDate:-1};
-  const [documents,total]=await Promise.all([files.find(filter).sort(sort).skip((page-1)*limit).limit(limit).toArray(),files.countDocuments(filter)]);
-  res.json({documents:documents.map(file=>({id:file._id.toString(),name:file.metadata?.originalName||file.filename,category:file.metadata?.category,mimeType:file.metadata?.mimeType,description:file.metadata?.description||'',authorName:file.metadata?.authorName||'',size:file.length,uploadedAt:file.uploadDate,url:'/api/documents/'+file._id+'/content'})),page,total,pages:Math.ceil(total/limit)});
+  if (q) {
+    const escaped = q.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
+    filter.$or = [
+      { filename: { $regex: escaped, $options: 'i' } },
+      { 'metadata.originalName': { $regex: escaped, $options: 'i' } },
+      { 'metadata.description': { $regex: escaped, $options: 'i' } },
+      { 'metadata.authorName': { $regex: escaped, $options: 'i' } }
+    ];
+  }
+  const sort = sortKey === 'oldest' ? { uploadDate: 1 } : sortKey === 'name' ? { 'metadata.originalName': 1 } : { uploadDate: -1 };
+  const [documents, total] = await Promise.all([
+    files.find(filter).sort(sort).skip((page - 1) * limit).limit(limit).toArray(),
+    files.countDocuments(filter)
+  ]);
+  res.json({
+    documents: documents.map(file => ({
+      id: file._id.toString(), name: file.metadata?.originalName || file.filename,
+      category: file.metadata?.category, mimeType: file.metadata?.mimeType,
+      description: file.metadata?.description || '', authorName: file.metadata?.authorName || '',
+      size: file.length, uploadedAt: file.uploadDate, url: '/api/documents/' + file._id + '/content'
+    })),
+    page, total, pages: Math.ceil(total / limit)
+  });
 }));
 
 function validFileSignature(file, extension) {
