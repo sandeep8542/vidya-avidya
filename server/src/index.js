@@ -143,8 +143,16 @@ app.post('/api/auth/register', authLimit, asyncRoute(async (req, res) => {
   }
   try {
     const passwordHash = await bcrypt.hash(password, 12);
-    const result = await users.insertOne({ name, email, passwordHash, createdAt: new Date(), role: 'user' });
-    return res.status(201).json({ token: signMember(result.insertedId.toString()), user: { name, email } });
+    const verificationRequired = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+    const result = await users.insertOne({ name, email, passwordHash, createdAt: new Date(), role: 'user', isVerified: !verificationRequired });
+    if (verificationRequired) {
+      const raw = randomBytes(32).toString('hex');
+      await authTokens.insertOne({ tokenHash: hashToken(raw), userId: result.insertedId, type: 'verify', expiresAt: new Date(Date.now()+24*60*60*1000) });
+      const link = appOrigin + '/verify.html?token=' + raw;
+      await sendEmail(email, 'Verify your Vidya-Avidya account', '<p>Confirm your email address to activate your account.</p><p><a href="'+link+'">Verify email address</a></p><p>This link expires in 24 hours.</p>');
+      return res.status(201).json({ verificationRequired:true, message:'Account created. Check your email for the verification link.' });
+    }
+    return res.status(201).json({ token: signMember(result.insertedId.toString()), user: { name, email }, verificationRequired:false });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'An account with this email already exists.' });
     throw error;
@@ -155,6 +163,7 @@ app.post('/api/auth/login', authLimit, asyncRoute(async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const user = await users.findOne({ email });
   if (!user || !await bcrypt.compare(password, user.passwordHash)) return res.status(401).json({ error: 'Incorrect email or password.' });
+  if (user.isVerified === false) return res.status(403).json({ error: 'Please verify your email before signing in.' });
   res.json({ token: signMember(user._id.toString()), user: { name: user.name, email: user.email } });
 }));
 app.get('/api/auth/me', member, asyncRoute(async (req, res) => {
@@ -226,6 +235,10 @@ app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHea
 }));
 
 app.get('/api/documents', member, asyncRoute(async (req, res) => {
+  const category=String(req.query.category||'').toLowerCase(); if(category&&!CATS.has(category))return res.status(400).json({error:'Invalid category.'});
+  const page=Math.max(1,Math.min(10000,Number(req.query.page)||1)),limit=30,q=String(req.query.q||'').trim().slice(0,100),sortKey=String(req.query.sort||'newest');
+  const filter={'metadata.status':'approved'}; if(category)filter['metadata.category']=category;
+  if(q){const escaped=q.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const category = String(req.query.category || '').toLowerCase();
   if (category && !CATS.has(category)) return res.status(400).json({ error: 'Invalid category.' });
   const filter = { 'metadata.status': 'approved' };
@@ -236,6 +249,10 @@ app.get('/api/documents', member, asyncRoute(async (req, res) => {
     category: file.metadata?.category, mimeType: file.metadata?.mimeType,
     size: file.length, uploadedAt: file.uploadDate, url: '/api/documents/' + file._id + '/content'
   })) });
+}));');filter.$or=[{filename:{$regex:escaped,$options:'i'}},{'metadata.originalName':{$regex:escaped,$options:'i'}},{'metadata.description':{$regex:escaped,$options:'i'}},{'metadata.authorName':{$regex:escaped,$options:'i'}}];}
+  const sort=sortKey==='oldest'?{uploadDate:1}:sortKey==='name'?{'metadata.originalName':1}:{uploadDate:-1};
+  const [documents,total]=await Promise.all([files.find(filter).sort(sort).skip((page-1)*limit).limit(limit).toArray(),files.countDocuments(filter)]);
+  res.json({documents:documents.map(file=>({id:file._id.toString(),name:file.metadata?.originalName||file.filename,category:file.metadata?.category,mimeType:file.metadata?.mimeType,description:file.metadata?.description||'',authorName:file.metadata?.authorName||'',size:file.length,uploadedAt:file.uploadDate,url:'/api/documents/'+file._id+'/content'})),page,total,pages:Math.ceil(total/limit)});
 }));
 
 function validFileSignature(file, extension) {
@@ -299,7 +316,9 @@ app.get('/api/admin/pending', admin, asyncRoute(async (_req, res) => {
 app.patch('/api/admin/documents/:id', admin, asyncRoute(async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ error: 'Invalid document ID.' });
   const action = req.body?.action;
-  if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: 'Action must be approve or reject.' });\n  const rejectionReason=String(req.body?.reason||'').trim().slice(0,500);\n  if(action==='reject'&&rejectionReason.length<3)return res.status(400).json({error:'Please provide a rejection reason (at least 3 characters).'});
+  if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: 'Action must be approve or reject.' });
+  const rejectionReason=String(req.body?.reason||'').trim().slice(0,500);
+  if(action==='reject'&&rejectionReason.length<3)return res.status(400).json({error:'Please provide a rejection reason (at least 3 characters).'});
   const id = new ObjectId(req.params.id);
   const file = await files.findOne({ _id: id, 'metadata.status': 'pending' });
   if (!file) return res.status(404).json({ error: 'Pending document not found.' });
@@ -307,8 +326,8 @@ app.patch('/api/admin/documents/:id', admin, asyncRoute(async (req, res) => {
     await files.updateOne({ _id: id, 'metadata.status': 'pending' }, { $set: { 'metadata.status': 'approved', 'metadata.reviewedAt': new Date() } });
     return res.json({ message: 'Approved and published.' });
   }
-  await bucket.delete(id);
-  res.json({ message: 'Rejected and deleted.' });
+  await files.updateOne({_id:id,'metadata.status':'pending'},{$set:{'metadata.status':'rejected','metadata.rejectionReason':rejectionReason,'metadata.reviewedAt':new Date()}});
+  res.json({ message: 'Submission rejected. The member can see the reason in their dashboard.' });
 }));
 
 app.use((error, _req, res, _next) => {
