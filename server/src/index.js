@@ -218,7 +218,7 @@ async function sendDocument(req, res, adminOnly = false) {
   });
   await pipeline(bucket.openDownloadStream(file._id), res);
 }
-app.get('/api/documents/:id/content', member, asyncRoute(sendDocument));
+app.get('/api/documents/:id/content', member, asyncRoute((req, res) => sendDocument(req, res, false)));
 app.get('/api/admin/documents/:id/content', admin, asyncRoute((req, res) => sendDocument(req, res, true)));
 app.get('/api/admin/pending', admin, asyncRoute(async (_req, res) => {
   const documents = await files.find({ 'metadata.status': 'pending' }).sort({ uploadDate: 1 }).limit(100).toArray();
