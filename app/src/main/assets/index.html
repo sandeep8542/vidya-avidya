@@ -7,27 +7,27 @@
 <style>
 :root{--blue:#2457c5;--navy:#14213d;--ink:#172033;--muted:#64748b;--bg:#f5f7fb;--line:#e5eaf2}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.nav{max-width:1100px;margin:auto;padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.brand{font-size:21px;font-weight:800;color:var(--navy);letter-spacing:-.5px}.brand span{color:var(--blue)}
+header{background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+.nav{max-width:1100px;margin:auto;padding:13px 22px;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:21px;font-weight:800;color:var(--navy);letter-spacing:-.6px;white-space:nowrap}.brand span{color:var(--blue)}
 nav{display:flex;gap:18px;align-items:center}nav a{color:#475569;text-decoration:none;font-weight:600;font-size:14px}
-.btn{display:inline-block;background:var(--blue);color:white!important;padding:11px 17px;border-radius:10px;text-decoration:none;font-weight:700;border:0;cursor:pointer}
-.hero{max-width:1100px;margin:38px auto 22px;padding:42px 28px;border-radius:22px;background:linear-gradient(120deg,#14213d,#2457c5);color:white;overflow:hidden}
+.btn{display:inline-block;background:var(--blue);color:white!important;padding:11px 17px;border-radius:10px;text-decoration:none;font-weight:700;border:0;cursor:pointer}.btn.disabled{background:#e8edf5;color:#64748b!important;cursor:not-allowed;pointer-events:none}
+.hero{max-width:1100px;margin:28px auto 22px;padding:clamp(28px,5vw,48px);border-radius:22px;background:linear-gradient(120deg,#14213d,#2457c5);color:white;overflow:hidden;box-shadow:0 14px 34px #14213d18}
 .hero h1{font-size:clamp(34px,6vw,56px);line-height:1.05;margin:0 0 14px;letter-spacing:-1.5px}.hero p{font-size:17px;line-height:1.6;color:#e4ecff;max-width:620px;margin:0 0 23px}
 .hero .tag{font-size:12px;text-transform:uppercase;letter-spacing:2px;color:#c8d8ff;font-weight:800;margin-bottom:14px}
 .wrap{max-width:1100px;margin:auto;padding:0 22px 50px}
 .section-head{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:34px 0 16px}.section-head h2{margin:0;font-size:25px;color:var(--navy)}.section-head p{margin:5px 0 0;color:var(--muted);font-size:14px}
 .search{width:100%;max-width:360px;padding:13px 15px;border:1px solid var(--line);border-radius:11px;font-size:15px;background:white;outline:none}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
-.card{background:white;border:1px solid var(--line);border-radius:15px;padding:20px;text-decoration:none;color:inherit;display:block;transition:.15s}
+.card{background:white;border:1px solid var(--line);border-radius:16px;padding:21px;text-decoration:none;color:inherit;display:block;transition:transform .15s,box-shadow .15s;min-height:150px}
 .card:hover{transform:translateY(-2px);box-shadow:0 10px 25px #14213d12;border-color:#c9d7f8}
 .icon{width:42px;height:42px;border-radius:12px;background:#edf3ff;display:grid;place-items:center;font-size:21px;margin-bottom:13px}
 .card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:28px}
-.action{padding:22px;border-radius:15px;background:white;border:1px solid var(--line)}.action h3{margin:0 0 7px}.action p{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 15px}
+.action{padding:22px;border-radius:16px;background:white;border:1px solid var(--line);box-shadow:0 5px 18px #14213d08}.action h3{margin:0 0 7px}.action p{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 15px}
 .note{margin-top:22px;padding:15px 17px;border-radius:12px;background:#eef4ff;color:#38527f;font-size:13px;line-height:1.55}
 footer{text-align:center;padding:24px;color:#7b8798;font-size:13px;border-top:1px solid var(--line);background:white}
-@media(max-width:720px){nav a:not(.btn){display:none}.grid{grid-template-columns:repeat(2,1fr)}.actions{grid-template-columns:1fr}.hero{margin:20px 14px;padding:32px 22px}.wrap{padding-left:14px;padding-right:14px}}
+@media(max-width:720px){nav a:not(.btn){display:none}.nav{padding:12px 17px;min-height:60px}.brand{font-size:20px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.actions{grid-template-columns:1fr}.hero{margin:18px 14px;padding:30px 22px;border-radius:20px}.wrap{padding-left:14px;padding-right:14px}.card{padding:17px;min-height:156px}.card h3{font-size:16px}.card p{font-size:13px}}
 @media(max-width:430px){.grid{grid-template-columns:1fr}.section-head{align-items:stretch;flex-direction:column}.search{max-width:none}}
 </style>
 </head>
@@ -54,7 +54,7 @@ footer{text-align:center;padding:24px;color:#7b8798;font-size:13px;border-top:1p
     <a class="card subject" data-name="general" href="https://drive.google.com/drive/folders/1N4kGyC5fAPmfRxpjwm--lsQIbW0AqDTE?usp=sharing"><div class="icon">📁</div><h3>General</h3><p>Other useful learning resources and shared notes.</p></a>
   </div>
   <section class="actions" id="contribute">
-    <div class="action"><div class="icon">📤</div><h3>Share your notes</h3><p>Contribute PDFs, photos of handwritten notes or documents. Submissions can be reviewed before being added to the public library.</p><a class="btn" id="uploadBtn" href="#" target="_blank" rel="noopener">Submit notes</a></div>
+    <div class="action"><div class="icon">📤</div><h3>Share your notes</h3><p>Contribute PDFs, photos of handwritten notes or documents. Submissions can be reviewed before being added to the public library.</p><a class="btn disabled" id="uploadBtn" href="#" aria-disabled="true">Upload link needed</a></div>
     <div class="action"><div class="icon">📚</div><h3>How it works</h3><p>Browse a subject, open its shared folder, preview available files and download the materials you need.</p><a class="btn" href="#subjects">Find notes</a></div>
   </section>
   <div class="note"><strong>Contribution guidelines:</strong> Upload only notes you created or have permission to share. Avoid personal information, copyrighted books and unsafe files. Submissions should be checked by the site owner before public sharing.</div>
