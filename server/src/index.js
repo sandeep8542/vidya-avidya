@@ -8,6 +8,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { MongoClient, GridFSBucket, ObjectId } from 'mongodb';
 import { Readable } from 'node:stream';
+import { createHash, randomBytes } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -80,11 +81,15 @@ const client = new MongoClient(process.env.MONGODB_URI, {
 await client.connect();
 const db = client.db(DB);
 const users = db.collection('users');
+const authTokens = db.collection('auth_tokens');
+const downloads = db.collection('downloads');
 const bucket = new GridFSBucket(db, { bucketName: 'documents' });
 const files = db.collection('documents.files');
 await Promise.all([
   files.createIndex({ 'metadata.status': 1, 'metadata.category': 1, uploadDate: -1 }),
-  users.createIndex({ email: 1 }, { unique: true })
+  users.createIndex({ email: 1 }, { unique: true }),
+  authTokens.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+  downloads.createIndex({ memberId: 1, downloadedAt: -1 })
 ]);
 
 const validId = id => ObjectId.isValid(id) && String(new ObjectId(id)) === id;
@@ -114,6 +119,13 @@ function admin(req, res, next) {
   }
 }
 const signMember = id => jwt.sign({ role: 'user' }, process.env.JWT_SECRET, { subject: id, expiresIn: '7d', algorithm: 'HS256' });
+const hashToken = value => createHash('sha256').update(value).digest('hex');
+const sendEmail = async (to, subject, html) => {
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
+  const response = await fetch('https://api.resend.com/emails', { method:'POST', headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'}, body:JSON.stringify({from:process.env.EMAIL_FROM,to,subject,html}) });
+  if (!response.ok) { console.error('Email provider rejected a message:', response.status); throw new Error('Email delivery is temporarily unavailable.'); }
+  return true;
+};
 const signAdmin = () => jwt.sign({ role: 'admin' }, process.env.JWT_SECRET, { subject: 'admin', expiresIn: '8h', algorithm: 'HS256' });
 
 app.get('/api/health', asyncRoute(async (_req, res) => {
@@ -150,6 +162,62 @@ app.get('/api/auth/me', member, asyncRoute(async (req, res) => {
   if (!user) return res.status(401).json({ error: 'Account not found.' });
   res.json({ user: { name: user.name, email: user.email } });
 }));
+
+app.post('/api/auth/verify', authLimit, asyncRoute(async (req,res) => {
+  const raw=String(req.body?.token||''); if(!/^[a-f0-9]{64}$/.test(raw)) return res.status(400).json({error:'Invalid or expired verification link.'});
+  const record=await authTokens.findOneAndDelete({tokenHash:hashToken(raw),type:'verify',expiresAt:{$gt:new Date()}});
+  if(!record) return res.status(400).json({error:'This verification link is invalid or has expired.'});
+  await users.updateOne({_id:record.userId},{$set:{isVerified:true,verifiedAt:new Date()}});
+  const user=await users.findOne({_id:record.userId}); res.json({token:signMember(user._id.toString()),user:{name:user.name,email:user.email}});
+}));
+app.post('/api/auth/forgot-password', authLimit, asyncRoute(async(req,res)=>{
+  const email=String(req.body?.email||'').trim().toLowerCase(), user=await users.findOne({email});
+  if(user && process.env.RESEND_API_KEY && process.env.EMAIL_FROM){
+    const raw=randomBytes(32).toString('hex');
+    await authTokens.insertOne({tokenHash:hashToken(raw),userId:user._id,type:'reset',expiresAt:new Date(Date.now()+60*60*1000)});
+    const link=appOrigin+'/reset-password.html?token='+raw;
+    await sendEmail(email,'Reset your Vidya-Avidya password','<p>Use this secure link to reset your password.</p><p><a href="'+link+'">Reset password</a></p><p>This link expires in one hour. If you did not request this, ignore this email.</p>');
+  }
+  res.json({message:'If an account exists for that email, password reset instructions will be sent.'});
+}));
+app.post('/api/auth/reset-password', authLimit, asyncRoute(async(req,res)=>{
+  const raw=String(req.body?.token||''), password=typeof req.body?.password==='string'?req.body.password:'';
+  if(!/^[a-f0-9]{64}$/.test(raw)||password.length<10||password.length>128) return res.status(400).json({error:'Use a valid reset link and a password between 10 and 128 characters.'});
+  const record=await authTokens.findOneAndDelete({tokenHash:hashToken(raw),type:'reset',expiresAt:{$gt:new Date()}});
+  if(!record) return res.status(400).json({error:'This reset link is invalid or has expired.'});
+  await users.updateOne({_id:record.userId},{$set:{passwordHash:await bcrypt.hash(password,12),passwordChangedAt:new Date()}});
+  await authTokens.deleteMany({userId:record.userId,type:'reset'}); res.json({message:'Password updated. You can now sign in.'});
+}));
+app.get('/api/member/dashboard',member,asyncRoute(async(req,res)=>{
+  const user=await users.findOne({_id:new ObjectId(req.memberId)},{projection:{name:1,email:1,createdAt:1,isVerified:1}});
+  if(!user)return res.status(404).json({error:'Account not found.'});
+  const [mine,pending,approved,rejected,history]=await Promise.all([
+    files.find({'metadata.ownerId':req.memberId}).sort({uploadDate:-1}).limit(100).toArray(),
+    files.countDocuments({'metadata.ownerId':req.memberId,'metadata.status':'pending'}),
+    files.countDocuments({'metadata.ownerId':req.memberId,'metadata.status':'approved'}),
+    files.countDocuments({'metadata.ownerId':req.memberId,'metadata.status':'rejected'}),
+    downloads.find({memberId:req.memberId}).sort({downloadedAt:-1}).limit(20).toArray()
+  ]);
+  res.json({user:{name:user.name,email:user.email,createdAt:user.createdAt,isVerified:user.isVerified!==false},stats:{uploads:mine.length,pending,approved,rejected},uploads:mine.map(x=>({id:x._id.toString(),name:x.metadata?.originalName||x.filename,category:x.metadata?.category,status:x.metadata?.status,reason:x.metadata?.rejectionReason||'',uploadedAt:x.uploadDate})),downloads:history.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
+}));
+app.get('/api/member/downloads',member,asyncRoute(async(req,res)=>{
+  const items=await downloads.find({memberId:req.memberId}).sort({downloadedAt:-1}).limit(100).toArray();res.json({downloads:items.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
+}));
+app.get('/api/admin/overview',admin,asyncRoute(async(_req,res)=>{
+  const [members,approved,pending,rejected,downloadsTotal]=await Promise.all([users.countDocuments({}),files.countDocuments({'metadata.status':'approved'}),files.countDocuments({'metadata.status':'pending'}),files.countDocuments({'metadata.status':'rejected'}),downloads.countDocuments({})]);
+  res.json({members,approved,pending,rejected,downloads:downloadsTotal});
+}));
+app.get('/api/admin/members',admin,asyncRoute(async(req,res)=>{
+  const page=Math.max(1,Math.min(10000,Number(req.query.page)||1)),limit=50;
+  const list=await users.find({}, {projection:{name:1,email:1,createdAt:1,isVerified:1}}).sort({createdAt:-1}).skip((page-1)*limit).limit(limit).toArray();
+  res.json({members:list.map(u=>({id:u._id.toString(),name:u.name,email:u.email,createdAt:u.createdAt,isVerified:u.isVerified!==false}))});
+}));
+app.delete('/api/admin/documents/:id',admin,asyncRoute(async(req,res)=>{
+  if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});
+  const id=new ObjectId(req.params.id);const file=await files.findOne({_id:id});if(!file)return res.status(404).json({error:'Document not found.'});
+  await bucket.delete(id);res.json({message:'Document permanently deleted.'});
+}));
+
 app.get('/api/admin/me', admin, (_req, res) => res.json({ role: 'admin' }));
 app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }), asyncRoute(async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -190,7 +258,7 @@ app.post('/api/documents', member, upload.single('file'), asyncRoute(async (req,
   }
   const stream = bucket.openUploadStream(name, {
     contentType: MIME_BY_EXT[extension],
-    metadata: { originalName: name, category, mimeType: MIME_BY_EXT[extension], status: 'pending', submittedAt: new Date() }
+    metadata: { originalName: name, category, mimeType: MIME_BY_EXT[extension], status: 'pending', submittedAt: new Date(), ownerId: req.memberId, authorName: String(req.body?.authorName||'').trim().slice(0,80), description: String(req.body?.description||'').trim().slice(0,500) }
   });
   try {
     await pipeline(Readable.from(req.file.buffer), stream);
@@ -231,7 +299,7 @@ app.get('/api/admin/pending', admin, asyncRoute(async (_req, res) => {
 app.patch('/api/admin/documents/:id', admin, asyncRoute(async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ error: 'Invalid document ID.' });
   const action = req.body?.action;
-  if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: 'Action must be approve or reject.' });
+  if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: 'Action must be approve or reject.' });\n  const rejectionReason=String(req.body?.reason||'').trim().slice(0,500);\n  if(action==='reject'&&rejectionReason.length<3)return res.status(400).json({error:'Please provide a rejection reason (at least 3 characters).'});
   const id = new ObjectId(req.params.id);
   const file = await files.findOne({ _id: id, 'metadata.status': 'pending' });
   if (!file) return res.status(404).json({ error: 'Pending document not found.' });
