@@ -245,7 +245,7 @@ app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const filter = { 'metadata.status': 'approved' };
   if (category) filter['metadata.category'] = category;
   if (q) {
-    const escaped = q.replaceAll('\\\\','\\\\\\\\').replaceAll('.','\\\\.').replaceAll('*','\\\\*').replaceAll('+','\\\\+').replaceAll('?','\\\\?').replaceAll('^','\\\\^').replaceAll('
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.$or = [
       { filename: { $regex: escaped, $options: 'i' } },
       { 'metadata.originalName': { $regex: escaped, $options: 'i' } },
