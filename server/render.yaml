@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vidya-avidya-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: MONGODB_URI
+        sync: false
+      - key: DB_NAME
+        value: vidya_avidya
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: MAX_FILE_MB
+        value: 15
