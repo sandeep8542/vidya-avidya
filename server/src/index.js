@@ -109,8 +109,13 @@ const validId = id => ObjectId.isValid(id) && String(new ObjectId(id)) === id;
 function readToken(req) {
   const header = req.headers.authorization || '';
   const match = /^Bearer\s+([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(header);
-  if (!match) throw new Error('Missing token');
-  return jwt.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+  const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map(part => {
+    const index = part.indexOf('=');
+    return index < 0 ? ['', ''] : [part.slice(0, index).trim(), decodeURIComponent(part.slice(index + 1).trim())];
+  }).filter(([key]) => key));
+  const token = req.adminCookieAuth ? cookies['__Host-va_admin'] : match?.[1];
+  if (!token) throw new Error('Missing token');
+  return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
 }
 function member(req, res, next) {
   try {
@@ -124,6 +129,7 @@ function member(req, res, next) {
 }
 function admin(req, res, next) {
   try {
+    req.adminCookieAuth = true;
     const payload = readToken(req);
     if (payload.role !== 'admin' || payload.sub !== 'admin') throw new Error('Invalid administrator token');
     return next();
@@ -260,8 +266,16 @@ app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHea
   catch (error) { console.error('Admin password verification failed:', error.message); }
   if (!valid) return res.status(401).json({ error: 'Incorrect password.' });
   res.set('Cache-Control', 'no-store');
-  res.json({ token: signAdmin() });
+  res.cookie('__Host-va_admin', signAdmin(), {
+    httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge: 8 * 60 * 60 * 1000
+  });
+  res.json({ authenticated: true });
 }));
+app.post('/api/admin/logout', admin, (_req, res) => {
+  res.clearCookie('__Host-va_admin', { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
+  res.set('Cache-Control', 'no-store');
+  res.json({ message: 'Signed out.' });
+});
 
 app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const category = String(req.query.category || '').toLowerCase();
