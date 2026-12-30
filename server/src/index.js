@@ -32,6 +32,8 @@ const MIME_BY_EXT = {
   jpeg: 'image/jpeg',
   png: 'image/png',
   webp: 'image/webp',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 };
 const TYPES = new Set(Object.values(MIME_BY_EXT));
@@ -57,7 +59,7 @@ app.use(cors({
     if (!origin || origins.has(origin.replace(/\/+$/, ''))) return callback(null, true);
     return callback(new Error('Origin not allowed'));
   },
-  methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json({ limit: '32kb' }));
@@ -70,7 +72,7 @@ const upload = multer({
   limits: { fileSize: MAX_BYTES, files: 1, fields: 5, fieldSize: 4096 },
   fileFilter(_req, file, callback) {
     if (TYPES.has(file.mimetype)) return callback(null, true);
-    return callback(new Error('Allowed formats: PDF, JPG, PNG, WEBP and DOCX.'));
+    return callback(new Error('Allowed formats: PDF, JPG, PNG, WEBP, GIF, BMP and DOCX. SVG and unsupported formats are not accepted for security and compatibility.'));
   }
 });
 
@@ -236,6 +238,25 @@ app.get('/api/member/dashboard',member,asyncRoute(async(req,res)=>{
   ]);
   res.json({user:{name:user.name,email:user.email,createdAt:user.createdAt,isVerified:user.isVerified!==false},stats:{uploads:mine.length,pending,approved,rejected},uploads:mine.map(x=>({id:x._id.toString(),name:x.metadata?.originalName||x.filename,category:x.metadata?.category,status:x.metadata?.status,reason:x.metadata?.rejectionReason||'',uploadedAt:x.uploadDate})),downloads:history.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
 }));
+app.delete('/api/member/documents/:id',member,asyncRoute(async(req,res)=>{
+  if(!validId(req.params.id))return res.status(400).json({error:'Invalid submission ID.'});
+  const id=new ObjectId(req.params.id);
+  const file=await files.findOne({_id:id,'metadata.ownerId':req.memberId});
+  if(!file)return res.status(404).json({error:'Your submission was not found. You can delete only your own submissions.'});
+  // Remove the stored object first. Keep metadata intact if storage deletion fails.
+  if(file.metadata?.storageProvider==='dbbyte'){
+    if(!dbbyteConfigured)return res.status(503).json({error:'File storage is temporarily unavailable. Please try again later.'});
+    await dbbyte.send(new DeleteObjectCommand({Bucket:dbbyteBucket,Key:file.metadata.storageKey}));
+  }else{
+    await bucket.delete(id);
+  }
+  await files.deleteOne({_id:id,'metadata.ownerId':req.memberId});
+  await Promise.all([
+    bookmarks.deleteMany({documentId:id}),
+    downloads.deleteMany({documentId:id})
+  ]);
+  res.json({deleted:true,message:'Your submission and its stored file have been permanently deleted.'});
+}));
 app.get('/api/member/profile',member,asyncRoute(async(req,res)=>{
  const memberId=req.memberId;
  const [user,reads,saved,uploads,categoryRows,recentReads]=await Promise.all([
@@ -338,7 +359,7 @@ app.get('/api/documents', member, asyncRoute(async (req, res) => {
   if (category && category !== 'all') filter['metadata.category'] = category;
   if (fileType === 'pdf') filter['metadata.mimeType'] = 'application/pdf';
   if (fileType === 'docx') filter['metadata.mimeType'] = MIME_BY_EXT.docx;
-  if (fileType === 'image') filter['metadata.mimeType'] = { $in: ['image/jpeg','image/png','image/webp'] };
+  if (fileType === 'image') filter['metadata.mimeType'] = { $in: ['image/jpeg','image/png','image/webp','image/gif','image/bmp'] };
   if (author) filter['metadata.authorName'] = { $regex: author, $options: 'i' };
   if (q) {
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -371,6 +392,8 @@ function validFileSignature(file, extension) {
   if (extension === 'png') return b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
   if (extension === 'jpg' || extension === 'jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
   if (extension === 'webp') return b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP';
+  if (extension === 'gif') return ['GIF87a','GIF89a'].includes(b.subarray(0, 6).toString());
+  if (extension === 'bmp') return b.subarray(0, 2).toString() === 'BM';
   if (extension === 'docx') return b[0] === 0x50 && b[1] === 0x4b;
   return false;
 }
