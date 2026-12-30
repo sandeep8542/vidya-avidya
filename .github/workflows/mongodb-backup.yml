@@ -91,7 +91,61 @@ jobs:
       - name: Keep latest 14 database backups
         shell: bash
         run: |
-          echo "Backup retention cleanup will be enabled after the first successful upload is verified."
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import { createRequire } from 'node:module';
+          const require = createRequire(new URL('./server/package.json', import.meta.url));
+          const {
+            S3Client,
+            ListObjectsV2Command,
+            DeleteObjectCommand
+          } = require('@aws-sdk/client-s3');
+
+          const client = new S3Client({
+            region: 'us-west-1',
+            endpoint: 'https://s3.dbbyte.com',
+            forcePathStyle: true,
+            credentials: {
+              accessKeyId: process.env.DBBYTE_ACCESS_KEY_ID,
+              secretAccessKey: process.env.DBBYTE_SECRET_ACCESS_KEY
+            }
+          });
+
+          try {
+            const backups = [];
+            let continuationToken;
+            do {
+              const page = await client.send(new ListObjectsV2Command({
+                Bucket: process.env.DBBYTE_BUCKET,
+                Prefix: 'backups/',
+                ContinuationToken: continuationToken
+              }));
+              for (const item of page.Contents ?? []) {
+                if (
+                  item.Key?.startsWith('backups/vidya-avidya-mongo-') &&
+                  item.Key.endsWith('.archive.gz.zip')
+                ) backups.push(item);
+              }
+              continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+            } while (continuationToken);
+
+            backups.sort((a, b) => new Date(b.LastModified ?? 0) - new Date(a.LastModified ?? 0));
+            const expired = backups.slice(14);
+            for (const item of expired) {
+              await client.send(new DeleteObjectCommand({
+                Bucket: process.env.DBBYTE_BUCKET,
+                Key: item.Key
+              }));
+              console.log(`Deleted expired backup: ${item.Key}`);
+            }
+            console.log(`Retention check complete. Found ${backups.length} backups; kept latest 14.`);
+          } catch (error) {
+            console.warn('Backup upload succeeded, but retention cleanup could not complete:', error.name, error.message);
+            console.warn('No existing backups were intentionally deleted. Check DBByte List/Delete permissions and retry cleanup.');
+          } finally {
+            await client.destroy();
+          }
+          NODE
 
       - name: Remove runner copy
         if: always()
