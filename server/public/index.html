@@ -22,7 +22,7 @@
 </head>
 <body>
 <header class="top">
- <nav class="nav"><div class="brand">Vidya<span>-</span>Avidya</div><div class="nav-actions"><a class="btn btn-light" id="dashboardLink" href="/dashboard.html" style="text-decoration:none;display:none">My dashboard</a><a class="btn btn-light" id="accountLink" href="/account.html" style="text-decoration:none">Sign in / Register</a><a class="btn btn-light" id="adminLink" href="/admin.html" style="text-decoration:none;display:none">Admin portal ↗</a></div></nav>
+ <nav class="nav"><div class="brand">Vidya<span>-</span>Avidya</div><div class="nav-actions"><a class="btn btn-light" id="dashboardLink" href="/dashboard.html" style="text-decoration:none;display:none">My dashboard</a><a class="btn btn-light" id="accountLink" href="/account.html" style="text-decoration:none">Sign in / Register</a></div></nav>
  <div class="hero"><div><div class="eyebrow">A shared learning library</div><h1>Explore ideas.<br><em style="color:#e7bd68">Understand deeply.</em></h1><p>A growing collection of notes and learning resources across philosophy, psychology, neuroscience and beyond.</p></div><div class="hero-art"><strong>From information<br>to <em>understanding.</em></strong></div></div>
 </header>
 <main class="wrap">
@@ -40,7 +40,7 @@
 <div class="modal" id="viewer"><div class="modal-box"><div class="modal-head"><strong id="viewerTitle">Document preview</strong><button id="closeViewer">Close</button></div><iframe id="viewerFrame" title="Document preview"></iframe></div></div><a class="contact-float" href="/contact.html" aria-label="Contact Vidya-Avidya support">Contact us</a><div class="toast" id="toast"></div>
 <script>
 const API='/api';let selected='philosophy',allDocs=[],currentPage=1,totalPages=1;
-async function updateNav(){const t=localStorage.getItem('va_user');if(t){$('dashboardLink').style.display='inline-block';try{const r=await fetch(API+'/auth/me',{headers:{Authorization:'Bearer '+t}});if(!r.ok)throw Error();const d=await r.json();$('accountLink').textContent=d.user.name+' · Sign out';$('accountLink').href='#';$('accountLink').onclick=e=>{e.preventDefault();localStorage.removeItem('va_user');location.reload()}}catch{localStorage.removeItem('va_user')}}if(!localStorage.getItem('va_user'))$('accountLink').textContent='Sign in / Register';const a=localStorage.getItem('va_admin');if(a){try{const r=await fetch(API+'/admin/me',{headers:{Authorization:'Bearer '+a}});if(r.ok)$('adminLink').style.display='inline-block';else localStorage.removeItem('va_admin')}catch{localStorage.removeItem('va_admin')}}}
+async function updateNav(){const t=localStorage.getItem('va_user');if(t){$('dashboardLink').style.display='inline-block';try{const r=await fetch(API+'/auth/me',{headers:{Authorization:'Bearer '+t}});if(!r.ok)throw Error();const d=await r.json();$('accountLink').textContent=d.user.name+' · Sign out';$('accountLink').href='#';$('accountLink').onclick=e=>{e.preventDefault();localStorage.removeItem('va_user');location.reload()}}catch{localStorage.removeItem('va_user')}}if(!localStorage.getItem('va_user'))$('accountLink').textContent='Sign in / Register';}
 const $=id=>document.getElementById(id);
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),3500)}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
