@@ -351,7 +351,7 @@ async function sendDocument(req, res, adminOnly = false) {
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store'
   });
-  if (file.metadata?.storageProvider === 'r2') {
+  if (file.metadata?.storageProvider === 'dbbyte') {
     if (!dbbyteConfigured) throw new Error('DBByte storage is not configured.');
     const object = await dbbyte.send(new GetObjectCommand({ Bucket: dbbyteBucket, Key: file.metadata.storageKey }));
     if (!object.Body) throw new Error('Stored document is unavailable.');
