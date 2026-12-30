@@ -21,7 +21,7 @@ async function loadProfile(){
  document.getElementById('profileUploads').textContent=p.stats.uploads;
  const max=Math.max(1,...p.subjects.map(x=>x.reads));
  document.getElementById('subjectBars').innerHTML=p.subjects.length?p.subjects.map(x=>'<div class="subject-row"><span>'+esc(x.category)+'</span><div class="subject-track"><div class="subject-fill" style="width:'+Math.round(x.reads/max*100)+'%"></div></div><b>'+x.reads+'</b></div>').join(''):'<div class="empty">Open resources in a subject to build your learning profile.</div>';
- document.getElementById('recommendations').innerHTML=p.recommendations.length?p.recommendations.map(x=>'<div class="recommendation"><div><strong>'+esc(x.name)+'</strong><small>'+esc(x.category)+(x.authorName?' · By '+esc(x.authorName):'')+'</small>'+(x.description?'<small>'+esc(x.description)+'</small>':'')+'</div><a class="btn dark" href="/#categories">Explore library</a></div>').join(''):'<div class="empty">New recommendations will appear as the library grows.</div>';
+ document.getElementById('recommendations').innerHTML=p.recommendations.length?p.recommendations.map(x=>'<div class="recommendation"><div><strong>'+esc(x.name)+'</strong><small>'+esc(x.category)+(x.authorName?' · By '+esc(x.authorName):'')+'</small>'+(x.description?'<small>'+esc(x.description)+'</small>':'')+'</div><a class="btn dark" href="/?category='+encodeURIComponent(x.category)+'#categories">Explore subject</a></div>').join(''):'<div class="empty">New recommendations will appear as the library grows.</div>';
 }
 async function loadSaved(){
  const r=await fetch('/api/member/bookmarks',{headers:{Authorization:'Bearer '+token}});
