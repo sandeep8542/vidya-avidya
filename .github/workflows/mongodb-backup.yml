@@ -46,7 +46,7 @@ jobs:
             -e MONGODB_URI \
             -v "$PWD:/backup" \
             mongo:8 \
-            bash -lc 'mongodump --uri="$MONGODB_URI" --nsInclude="vidya_avidya.*" --archive="/backup/'"$BACKUP_FILE"'" --gzip'
+            bash -lc 'mongodump --uri="$MONGODB_URI" --db="vidya_avidya" --archive="/backup/'"$BACKUP_FILE"'" --gzip'
           test -s "$BACKUP_FILE"
           ls -lh "$BACKUP_FILE"
 
