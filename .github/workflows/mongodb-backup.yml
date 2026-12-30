@@ -62,7 +62,7 @@ jobs:
           const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
           const file = process.env.BACKUP_FILE;
           const client = new S3Client({
-            region: 'us-west-1',
+            region: 'auto',
             endpoint: 'https://s3.dbbyte.com',
             forcePathStyle: true,
             credentials: {
