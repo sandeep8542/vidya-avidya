@@ -25,7 +25,7 @@ jobs:
       DB_NAME: ${{ secrets.DB_NAME }}
       AWS_ACCESS_KEY_ID: ${{ secrets.DBBYTE_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.DBBYTE_SECRET_ACCESS_KEY }}
-      AWS_DEFAULT_REGION: us-west-1
+      AWS_DEFAULT_REGION: auto
     steps:
       - name: Validate required secrets
         shell: bash
@@ -59,9 +59,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p "$HOME/.aws"
+          cat > "$HOME/.aws/config" <<'EOF'
+          [default]
+          region = auto
+          s3 =
+            addressing_style = path
+            signature_version = s3v4
+          EOF
           aws s3 cp "$BACKUP_FILE" "s3://$DBBYTE_BUCKET/backups/$BACKUP_FILE" \
             --endpoint-url https://s3.dbbyte.com \
-            --region us-west-1
+            --region auto
 
       - name: Keep latest 14 database backups
         shell: bash
