@@ -236,6 +236,44 @@ app.get('/api/member/dashboard',member,asyncRoute(async(req,res)=>{
   ]);
   res.json({user:{name:user.name,email:user.email,createdAt:user.createdAt,isVerified:user.isVerified!==false},stats:{uploads:mine.length,pending,approved,rejected},uploads:mine.map(x=>({id:x._id.toString(),name:x.metadata?.originalName||x.filename,category:x.metadata?.category,status:x.metadata?.status,reason:x.metadata?.rejectionReason||'',uploadedAt:x.uploadDate})),downloads:history.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
 }));
+app.get('/api/member/profile',member,asyncRoute(async(req,res)=>{
+ const memberId=req.memberId;
+ const [user,reads,saved,uploads,categoryRows,recentReads]=await Promise.all([
+  users.findOne({_id:new ObjectId(memberId)},{projection:{name:1,email:1,createdAt:1}}),
+  downloads.countDocuments({memberId}),
+  bookmarks.countDocuments({memberId}),
+  files.countDocuments({'metadata.ownerId':memberId}),
+  downloads.aggregate([
+   {$match:{memberId}},
+   {$lookup:{from:'documents.files',localField:'documentId',foreignField:'_id',as:'doc'}},
+   {$unwind:'$doc'},
+   {$match:{'doc.metadata.status':'approved'}},
+   {$group:{_id:'$doc.metadata.category',count:{$sum:1}}},
+   {$sort:{count:-1}}
+  ]).toArray(),
+  downloads.find({memberId}).sort({downloadedAt:-1}).limit(8).toArray()
+ ]);
+ if(!user)return res.status(404).json({error:'Account not found.'});
+ const topCategory=categoryRows[0]?._id;
+ const excluded=[...new Set(recentReads.map(x=>x.documentId?.toString()).filter(Boolean))].map(x=>new ObjectId(x));
+ const savedRows=await bookmarks.find({memberId},{projection:{documentId:1}}).limit(200).toArray();
+ const excludedIds=[...new Map([...excluded,...savedRows.map(x=>x.documentId)].map(x=>[x.toString(),x])).values()];
+ const recommendationFilter={'metadata.status':'approved'};
+ if(topCategory)recommendationFilter['metadata.category']=topCategory;
+ if(excludedIds.length)recommendationFilter._id={$nin:excludedIds};
+ let recommendations=await files.find(recommendationFilter).sort({uploadDate:-1}).limit(5).toArray();
+ if(recommendations.length<3&&topCategory){
+  const extra=await files.find({'metadata.status':'approved',_id:{$nin:excludedIds}}).sort({uploadDate:-1}).limit(5).toArray();
+  recommendations=[...recommendations,...extra.filter(x=>!recommendations.some(y=>y._id.equals(x._id)))].slice(0,5);
+ }
+ res.json({
+  profile:{name:user.name,email:user.email,joinedAt:user.createdAt},
+  stats:{reads,saved,uploads,subjectsExplored:categoryRows.length},
+  subjects:categoryRows.map(x=>({category:x._id||'general',reads:x.count})),
+  recentReads:recentReads.map(x=>({name:x.name,readAt:x.downloadedAt})),
+  recommendations:recommendations.map(x=>({id:x._id.toString(),name:x.metadata?.originalName||x.filename,category:x.metadata?.category||'general',authorName:x.metadata?.authorName||'',description:x.metadata?.description||'',mimeType:x.metadata?.mimeType||'',size:x.length,uploadedAt:x.uploadDate}))
+ });
+}));
 app.get('/api/member/bookmarks',member,asyncRoute(async(req,res)=>{const saved=await bookmarks.find({memberId:req.memberId}).sort({savedAt:-1}).limit(200).toArray();const ids=saved.map(x=>x.documentId);const docs=ids.length?await files.find({_id:{$in:ids},'metadata.status':'approved'}).toArray():[];const byId=new Map(docs.map(x=>[x._id.toString(),x]));res.json({documents:saved.map(x=>byId.get(x.documentId.toString())).filter(Boolean).map(file=>({id:file._id.toString(),name:file.metadata?.originalName||file.filename,category:file.metadata?.category,mimeType:file.metadata?.mimeType,description:file.metadata?.description||'',authorName:file.metadata?.authorName||'',size:file.length,uploadedAt:file.uploadDate}))});}));app.post('/api/member/bookmarks/:id',member,asyncRoute(async(req,res)=>{if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});const id=new ObjectId(req.params.id);const exists=await files.findOne({_id:id,'metadata.status':'approved'},{projection:{_id:1}});if(!exists)return res.status(404).json({error:'Approved document not found.'});await bookmarks.updateOne({memberId:req.memberId,documentId:id},{$setOnInsert:{memberId:req.memberId,documentId:id,savedAt:new Date()}},{upsert:true});res.json({saved:true});}));app.delete('/api/member/bookmarks/:id',member,asyncRoute(async(req,res)=>{if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});await bookmarks.deleteOne({memberId:req.memberId,documentId:new ObjectId(req.params.id)});res.json({saved:false});}));
 app.get('/api/member/downloads',member,asyncRoute(async(req,res)=>{
   const items=await downloads.find({memberId:req.memberId}).sort({downloadedAt:-1}).limit(100).toArray();res.json({downloads:items.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
