@@ -42,6 +42,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Strip accidental line breaks from the saved connection string.
+          MONGODB_URI="$(printf '%s' "$MONGODB_URI" | tr -d '\r\n')"
           BACKUP_FILE="vidya-avidya-mongo-$(date -u +%Y%m%d-%H%M%S).archive.gz"
           echo "BACKUP_FILE=$BACKUP_FILE" >> "$GITHUB_ENV"
           docker run --rm \
@@ -49,7 +51,7 @@ jobs:
             -e DB_NAME \
             -v "$PWD:/backup" \
             mongo:8 \
-            bash -lc 'mongodump --uri="$MONGODB_URI" --db="${DB_NAME:-vidya_avidya}" --archive="/backup/'"$BACKUP_FILE"'" --gzip'
+            bash -lc 'mongodump --uri="$MONGODB_URI" --archive="/backup/'"$BACKUP_FILE"'" --gzip'
           test -s "$BACKUP_FILE"
           ls -lh "$BACKUP_FILE"
 
