@@ -137,6 +137,11 @@ function admin(req, res, next) {
     return res.status(401).json({ error: 'Administrator sign-in required.' });
   }
 }
+function adminCsrf(req, res, next) {
+  const origin = (req.headers.origin || '').replace(/\/+$/, '');
+  if (!origin || !origins.has(origin)) return res.status(403).json({ error: 'Request origin not allowed.' });
+  return next();
+}
 const signMember = id => jwt.sign({ role: 'user' }, process.env.JWT_SECRET, { subject: id, expiresIn: '7d', algorithm: 'HS256' });
 const hashToken = value => createHash('sha256').update(value).digest('hex');
 const sendEmail = async (to, subject, html) => {
@@ -240,7 +245,7 @@ app.get('/api/admin/members',admin,asyncRoute(async(req,res)=>{
   const list=await users.find({}, {projection:{name:1,email:1,createdAt:1,isVerified:1}}).sort({createdAt:-1}).skip((page-1)*limit).limit(limit).toArray();
   res.json({members:list.map(u=>({id:u._id.toString(),name:u.name,email:u.email,createdAt:u.createdAt,isVerified:u.isVerified!==false}))});
 }));
-app.delete('/api/admin/documents/:id',admin,asyncRoute(async(req,res)=>{
+app.delete('/api/admin/documents/:id',admin,adminCsrf,asyncRoute(async(req,res)=>{
   if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});
   const id=new ObjectId(req.params.id);const file=await files.findOne({_id:id});if(!file)return res.status(404).json({error:'Document not found.'});
   if (file.metadata?.storageProvider === 'dbbyte') {
@@ -271,7 +276,7 @@ app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHea
   });
   res.json({ authenticated: true });
 }));
-app.post('/api/admin/logout', admin, (_req, res) => {
+app.post('/api/admin/logout', admin, adminCsrf, (_req, res) => {
   res.clearCookie('__Host-va_admin', { httpOnly: true, secure: true, sameSite: 'strict', path: '/' });
   res.set('Cache-Control', 'no-store');
   res.json({ message: 'Signed out.' });
@@ -393,7 +398,7 @@ app.get('/api/admin/pending', admin, asyncRoute(async (_req, res) => {
     size: file.length, uploadedAt: file.uploadDate
   })) });
 }));
-app.patch('/api/admin/documents/:id', admin, asyncRoute(async (req, res) => {
+app.patch('/api/admin/documents/:id', admin, adminCsrf, asyncRoute(async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ error: 'Invalid document ID.' });
   const action = req.body?.action;
   if (!['approve', 'reject'].includes(action)) return res.status(400).json({ error: 'Action must be approve or reject.' });
