@@ -57,7 +57,7 @@ jobs:
           npm install --prefix server --no-save --no-package-lock @aws-sdk/client-s3
           node --input-type=module <<'NODE'
           import { createRequire } from 'node:module';
-          import { createReadStream, statSync } from 'node:fs';
+          import { readFileSync, statSync } from 'node:fs';
           const require = createRequire(new URL('./server/package.json', import.meta.url));
           const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
           const file = process.env.BACKUP_FILE;
@@ -73,7 +73,9 @@ jobs:
           await client.send(new PutObjectCommand({
             Bucket: process.env.DBBYTE_BUCKET,
             Key: `backups/${file}`,
-            Body: createReadStream(file),
+            // Use a Buffer, matching the website's already-working DBByte upload path.
+            // Avoid streaming/chunked payload signing differences on S3-compatible storage.
+            Body: readFileSync(file),
             ContentLength: statSync(file).size,
             ContentType: 'application/gzip'
           }));
