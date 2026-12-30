@@ -1,0 +1,92 @@
+name: Verify MongoDB Backup Restore
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mongodb-restore-verification
+  cancel-in-progress: false
+
+jobs:
+  restore-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DBBYTE_ACCESS_KEY_ID: ${{ secrets.DBBYTE_ACCESS_KEY_ID }}
+      DBBYTE_SECRET_ACCESS_KEY: ${{ secrets.DBBYTE_SECRET_ACCESS_KEY }}
+      DBBYTE_BUCKET: ${{ secrets.DBBYTE_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.DBBYTE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.DBBYTE_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: us-west-1
+    steps:
+      - name: Validate DBByte secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          for key in DBBYTE_ACCESS_KEY_ID DBBYTE_SECRET_ACCESS_KEY DBBYTE_BUCKET; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $key"
+              exit 1
+            fi
+          done
+
+      - name: Download latest backup from DBByte
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unzip
+          aws s3 ls "s3://$DBBYTE_BUCKET/backups/" --endpoint-url https://s3.dbbyte.com > backup-list.txt
+          BACKUP_FILE="$(awk '$4 ~ /\.archive\.gz\.zip$/ {print $4}' backup-list.txt | sort | tail -n 1)"
+          if [[ -z "$BACKUP_FILE" ]]; then
+            echo "::error::No matching MongoDB backup ZIP found in DBByte backups/."
+            exit 1
+          fi
+          echo "Testing backup file: $BACKUP_FILE"
+          aws s3 cp "s3://$DBBYTE_BUCKET/backups/$BACKUP_FILE" "./$BACKUP_FILE" --endpoint-url https://s3.dbbyte.com
+          unzip -q "$BACKUP_FILE"
+          ARCHIVE_FILE="${BACKUP_FILE%.zip}"
+          test -s "$ARCHIVE_FILE"
+          echo "ARCHIVE_FILE=$ARCHIVE_FILE" >> "$GITHUB_ENV"
+          ls -lh "$BACKUP_FILE" "$ARCHIVE_FILE"
+
+      - name: Restore into isolated temporary MongoDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name mongo-restore-test -p 27017:27017 mongo:8
+          for attempt in $(seq 1 30); do
+            if docker exec mongo-restore-test mongosh --quiet --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1; then
+              break
+            fi
+            sleep 2
+          done
+          docker cp "$ARCHIVE_FILE" mongo-restore-test:/tmp/backup.archive.gz
+          docker exec mongo-restore-test mongorestore \
+            --uri="mongodb://127.0.0.1:27017" \
+            --archive=/tmp/backup.archive.gz \
+            --gzip \
+            --nsFrom='vidya_avidya.*' \
+            --nsTo='restore_test.*'
+          docker exec mongo-restore-test mongosh --quiet --eval '
+            const d = db.getSiblingDB("restore_test");
+            const names = d.getCollectionNames().filter(n => !n.startsWith("system."));
+            if (names.length === 0) {
+              print("RESTORE_FAILED: no application collections found");
+              quit(1);
+            }
+            for (const name of names) {
+              print(name + ": " + d.getCollection(name).countDocuments() + " documents");
+            }
+            print("RESTORE_VERIFICATION_SUCCESS: " + names.length + " collections restored into isolated restore_test database");
+          '
+
+      - name: Remove temporary database and files
+        if: always()
+        shell: bash
+        run: |
+          docker rm -f mongo-restore-test 2>/dev/null || true
+          rm -f ./*.archive.gz ./*.archive.gz.zip backup-list.txt
