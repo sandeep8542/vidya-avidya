@@ -250,7 +250,16 @@ app.delete('/api/admin/documents/:id',admin,asyncRoute(async(req,res)=>{
 app.get('/api/admin/me', admin, (_req, res) => res.json({ role: 'admin' }));
 app.post('/api/admin/login', rateLimit({ windowMs: 900000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }), asyncRoute(async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (!await bcrypt.compare(password, process.env.ADMIN_PASSWORD_HASH)) return res.status(401).json({ error: 'Incorrect password.' });
+  const passwordHash = process.env.ADMIN_PASSWORD_HASH;
+  if (!passwordHash || !process.env.JWT_SECRET) {
+    console.error('Admin authentication is unavailable: required server configuration is missing.');
+    return res.status(503).json({ error: 'Administrator sign-in is temporarily unavailable. Please contact the site owner.' });
+  }
+  let valid = false;
+  try { valid = password.length > 0 && await bcrypt.compare(password, passwordHash); }
+  catch (error) { console.error('Admin password verification failed:', error.message); }
+  if (!valid) return res.status(401).json({ error: 'Incorrect password.' });
+  res.set('Cache-Control', 'no-store');
   res.json({ token: signAdmin() });
 }));
 
