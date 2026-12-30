@@ -84,6 +84,7 @@ const db = client.db(DB);
 const users = db.collection('users');
 const authTokens = db.collection('auth_tokens');
 const downloads = db.collection('downloads');
+const bookmarks = db.collection('bookmarks');
 const bucket = new GridFSBucket(db, { bucketName: 'documents' });
 const files = db.collection('documents.files');
 const dbbyteConfig = ['DBBYTE_ACCESS_KEY_ID', 'DBBYTE_SECRET_ACCESS_KEY', 'DBBYTE_BUCKET'];
@@ -103,6 +104,8 @@ await Promise.all([
   users.createIndex({ email: 1 }, { unique: true }),
   authTokens.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   downloads.createIndex({ memberId: 1, downloadedAt: -1 }),
+  bookmarks.createIndex({ memberId: 1, documentId: 1 }, { unique: true }),
+  bookmarks.createIndex({ memberId: 1, savedAt: -1 }),
 ]);
 
 const validId = id => ObjectId.isValid(id) && String(new ObjectId(id)) === id;
@@ -233,6 +236,7 @@ app.get('/api/member/dashboard',member,asyncRoute(async(req,res)=>{
   ]);
   res.json({user:{name:user.name,email:user.email,createdAt:user.createdAt,isVerified:user.isVerified!==false},stats:{uploads:mine.length,pending,approved,rejected},uploads:mine.map(x=>({id:x._id.toString(),name:x.metadata?.originalName||x.filename,category:x.metadata?.category,status:x.metadata?.status,reason:x.metadata?.rejectionReason||'',uploadedAt:x.uploadDate})),downloads:history.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
 }));
+app.get('/api/member/bookmarks',member,asyncRoute(async(req,res)=>{const saved=await bookmarks.find({memberId:req.memberId}).sort({savedAt:-1}).limit(200).toArray();const ids=saved.map(x=>x.documentId);const docs=ids.length?await files.find({_id:{$in:ids},'metadata.status':'approved'}).toArray():[];const byId=new Map(docs.map(x=>[x._id.toString(),x]));res.json({documents:saved.map(x=>byId.get(x.documentId.toString())).filter(Boolean).map(file=>({id:file._id.toString(),name:file.metadata?.originalName||file.filename,category:file.metadata?.category,mimeType:file.metadata?.mimeType,description:file.metadata?.description||'',authorName:file.metadata?.authorName||'',size:file.length,uploadedAt:file.uploadDate}))});}));app.post('/api/member/bookmarks/:id',member,asyncRoute(async(req,res)=>{if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});const id=new ObjectId(req.params.id);const exists=await files.findOne({_id:id,'metadata.status':'approved'},{projection:{_id:1}});if(!exists)return res.status(404).json({error:'Approved document not found.'});await bookmarks.updateOne({memberId:req.memberId,documentId:id},{$setOnInsert:{memberId:req.memberId,documentId:id,savedAt:new Date()}},{upsert:true});res.json({saved:true});}));app.delete('/api/member/bookmarks/:id',member,asyncRoute(async(req,res)=>{if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});await bookmarks.deleteOne({memberId:req.memberId,documentId:new ObjectId(req.params.id)});res.json({saved:false});}));
 app.get('/api/member/downloads',member,asyncRoute(async(req,res)=>{
   const items=await downloads.find({memberId:req.memberId}).sort({downloadedAt:-1}).limit(100).toArray();res.json({downloads:items.map(x=>({name:x.name,downloadedAt:x.downloadedAt}))});
 }));
@@ -284,13 +288,20 @@ app.post('/api/admin/logout', admin, adminCsrf, (_req, res) => {
 
 app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const category = String(req.query.category || '').toLowerCase();
-  if (category && !CATS.has(category)) return res.status(400).json({ error: 'Invalid category.' });
+  if (category && category !== 'all' && !CATS.has(category)) return res.status(400).json({ error: 'Invalid category.' });
   const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
   const limit = 30;
   const q = String(req.query.q || '').trim().slice(0, 100);
   const sortKey = String(req.query.sort || 'newest');
+  const fileType = String(req.query.type || 'all').toLowerCase();
+  if (!['all','pdf','image','docx'].includes(fileType)) return res.status(400).json({ error: 'Invalid file type.' });
+  const author = String(req.query.author || '').trim().slice(0, 80);
   const filter = { 'metadata.status': 'approved' };
-  if (category) filter['metadata.category'] = category;
+  if (category && category !== 'all') filter['metadata.category'] = category;
+  if (fileType === 'pdf') filter['metadata.mimeType'] = 'application/pdf';
+  if (fileType === 'docx') filter['metadata.mimeType'] = MIME_BY_EXT.docx;
+  if (fileType === 'image') filter['metadata.mimeType'] = { $in: ['image/jpeg','image/png','image/webp'] };
+  if (author) filter['metadata.authorName'] = { $regex: author, $options: 'i' };
   if (q) {
     const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     filter.$or = [
