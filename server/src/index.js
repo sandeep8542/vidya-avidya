@@ -86,17 +86,18 @@ const authTokens = db.collection('auth_tokens');
 const downloads = db.collection('downloads');
 const bucket = new GridFSBucket(db, { bucketName: 'documents' });
 const files = db.collection('documents.files');
-const r2Config = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_NAME'];
-const r2Configured = r2Config.every(key => Boolean(process.env[key]));
-if (r2Config.some(key => Boolean(process.env[key])) && !r2Configured) {
-  throw new Error('Configure all R2 variables together: ' + r2Config.join(', '));
+const dbbyteConfig = ['DBBYTE_ACCESS_KEY_ID', 'DBBYTE_SECRET_ACCESS_KEY', 'DBBYTE_BUCKET'];
+const dbbyteConfigured = dbbyteConfig.every(key => Boolean(process.env[key]));
+if (dbbyteConfig.some(key => Boolean(process.env[key])) && !dbbyteConfigured) {
+  throw new Error('Configure all DBByte variables together: ' + dbbyteConfig.join(', '));
 }
-const r2 = r2Configured ? new S3Client({
-  region: 'auto',
-  endpoint: 'https://' + process.env.R2_ACCOUNT_ID + '.r2.cloudflarestorage.com',
-  credentials: { accessKeyId: process.env.R2_ACCESS_KEY_ID, secretAccessKey: process.env.R2_SECRET_ACCESS_KEY }
+const dbbyte = dbbyteConfigured ? new S3Client({
+  region: 'us-west-1',
+  endpoint: 'https://s3.dbbyte.com',
+  forcePathStyle: true,
+  credentials: { accessKeyId: process.env.DBBYTE_ACCESS_KEY_ID, secretAccessKey: process.env.DBBYTE_SECRET_ACCESS_KEY }
 }) : null;
-const r2Bucket = process.env.R2_BUCKET_NAME;
+const dbbyteBucket = process.env.DBBYTE_BUCKET;
 await Promise.all([
   files.createIndex({ 'metadata.status': 1, 'metadata.category': 1, uploadDate: -1 }),
   users.createIndex({ email: 1 }, { unique: true }),
@@ -236,8 +237,8 @@ app.get('/api/admin/members',admin,asyncRoute(async(req,res)=>{
 app.delete('/api/admin/documents/:id',admin,asyncRoute(async(req,res)=>{
   if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});
   const id=new ObjectId(req.params.id);const file=await files.findOne({_id:id});if(!file)return res.status(404).json({error:'Document not found.'});
-  if (file.metadata?.storageProvider === 'r2') {
-    await r2.send(new DeleteObjectCommand({ Bucket: r2Bucket, Key: file.metadata.storageKey }));
+  if (file.metadata?.storageProvider === 'dbbyte') {
+    await dbbyte.send(new DeleteObjectCommand({ Bucket: dbbyteBucket, Key: file.metadata.storageKey }));
     await files.deleteOne({ _id: id });
   } else {
     await bucket.delete(id);
@@ -305,8 +306,8 @@ app.post('/api/documents', member, upload.single('file'), asyncRoute(async (req,
   if (!MIME_BY_EXT[extension] || MIME_BY_EXT[extension] !== req.file.mimetype || !validFileSignature(req.file, extension)) {
     return res.status(400).json({ error: 'The file content does not match its file type. Please upload a valid PDF, image or DOCX.' });
   }
-  if (!r2Configured) {
-    return res.status(503).json({ error: 'Cloudflare R2 storage is not configured yet. Please try again after storage setup.' });
+  if (!dbbyteConfigured) {
+    return res.status(503).json({ error: 'DBByte storage is not configured yet. Please try again after storage setup.' });
   }
   const id = new ObjectId();
   const safeKeyName = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 150);
@@ -316,11 +317,11 @@ app.post('/api/documents', member, upload.single('file'), asyncRoute(async (req,
     submittedAt: new Date(), ownerId: req.memberId,
     authorName: String(req.body?.authorName||'').trim().slice(0,80),
     description: String(req.body?.description||'').trim().slice(0,500),
-    storageProvider: 'r2', storageKey
+    storageProvider: 'dbbyte', storageKey
   };
   try {
-    await r2.send(new PutObjectCommand({
-      Bucket: r2Bucket, Key: storageKey, Body: req.file.buffer,
+    await dbbyte.send(new PutObjectCommand({
+      Bucket: dbbyteBucket, Key: storageKey, Body: req.file.buffer,
       ContentType: MIME_BY_EXT[extension], ContentLength: req.file.size
     }));
     await files.insertOne({
@@ -330,7 +331,7 @@ app.post('/api/documents', member, upload.single('file'), asyncRoute(async (req,
     res.status(201).json({ id: id.toString(), status: 'pending', message: 'Submitted for administrator approval.' });
   } catch (error) {
     console.error('Document upload failed:', error.message);
-    try { await r2.send(new DeleteObjectCommand({ Bucket: r2Bucket, Key: storageKey })); } catch {}
+    try { await dbbyte.send(new DeleteObjectCommand({ Bucket: dbbyteBucket, Key: storageKey })); } catch {}
     throw error;
   }
 }));
@@ -351,8 +352,8 @@ async function sendDocument(req, res, adminOnly = false) {
     'Cache-Control': 'private, no-store'
   });
   if (file.metadata?.storageProvider === 'r2') {
-    if (!r2Configured) throw new Error('Cloudflare R2 storage is not configured.');
-    const object = await r2.send(new GetObjectCommand({ Bucket: r2Bucket, Key: file.metadata.storageKey }));
+    if (!dbbyteConfigured) throw new Error('DBByte storage is not configured.');
+    const object = await dbbyte.send(new GetObjectCommand({ Bucket: dbbyteBucket, Key: file.metadata.storageKey }));
     if (!object.Body) throw new Error('Stored document is unavailable.');
     await pipeline(object.Body, res);
   } else {
