@@ -96,6 +96,112 @@
 .pagination button{border-radius:9px;padding:9px 13px;background:#fafaf8;border:1px solid #e7e8e3;color:#445c55}
 @media(max-width:850px){.docs{grid-template-columns:repeat(2,minmax(0,1fr))}.doc{min-height:210px}}
 @media(max-width:580px){.library{padding:17px;border-radius:19px}.library-head{padding-bottom:14px;margin-bottom:15px}.library-head h2{font-size:22px}.docs{grid-template-columns:1fr;gap:10px}.doc{min-height:0;padding:15px;gap:10px}.doc-info strong{font-size:16px}.doc-actions{padding-top:10px}.doc-actions .doc-save{margin-left:auto}}
+
+/* Unified visual system: editorial, spacious and responsive */
+:root{--ink:#17283f;--muted:#6d7885;--paper:#f6f7f5;--line:#e5e8e4;--navy:#172b49;--gold:#d7b779}
+body{background:#f6f7f5;color:var(--ink);font-size:15px;line-height:1.7}
+.top{background:radial-gradient(ellipse at 82% 15%,#345a75 0%,transparent 42%),linear-gradient(118deg,#12243d 0%,#1b3553 58%,#294b60 100%)}
+.nav{min-height:104px;padding:12px 32px}
+.hero{padding:70px 32px 88px;gap:clamp(40px,6vw,88px)}
+.hero h1{font-size:clamp(48px,5.8vw,76px);line-height:1.04;letter-spacing:-3.5px;max-width:760px}
+.hero p{font-size:16px;line-height:1.9;max-width:600px}
+.hero-art{min-height:300px;border-radius:30px;padding:38px;background:linear-gradient(145deg,#ffffff13,#ffffff06);box-shadow:inset 0 1px #ffffff16,0 25px 60px #07182b24}
+.hero-art strong{font-size:clamp(32px,3.7vw,48px)}
+.wrap{max-width:1280px;padding:76px 32px 82px}
+.inquiry-intro{gap:64px;margin-bottom:38px}
+.inquiry-heading h2{font-size:clamp(42px,4.4vw,58px);line-height:1.08}
+.inquiry-heading p{font-size:15px;line-height:1.85}
+.inquiry-tools{padding:17px;border:1px solid #e7e9e5;border-radius:17px;background:#fff;box-shadow:0 8px 28px #172b4908}
+.inquiry-tools .search{min-height:48px;border-radius:10px}
+.categories{gap:16px}
+.category{min-height:220px;padding:24px;border-radius:16px;background:linear-gradient(150deg,#fff,#fcfcfa);box-shadow:0 8px 24px #172b4907}
+.category h3{font-size:22px}
+.category p{font-size:12px;line-height:1.75}
+.category[data-cat="all"]{min-height:148px;border-radius:18px;padding:26px 30px}
+.library{margin-top:42px;padding:30px;border-radius:22px;background:#fff;border:1px solid #e7e9e5;box-shadow:0 14px 38px #172b4908}
+.library-head{margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid #eceeea}
+.library-head h2{font-size:27px}
+.docs{gap:15px}
+.doc{min-height:196px;padding:20px;border-radius:17px;background:linear-gradient(145deg,#fff,#fdfcf9);border-color:#e9e9e4}
+.doc-info strong{font-size:16px;line-height:1.45}
+.doc-info small{font-size:10px;line-height:1.65}
+.doc-description{font-size:11px;line-height:1.7}
+.doc-actions{gap:8px;padding-top:14px}
+.doc-actions button{font-size:10px;padding:9px 12px}
+.upload-panel{margin-top:38px;padding:clamp(28px,4vw,48px);gap:clamp(28px,5vw,64px);border-radius:24px;background:linear-gradient(130deg,#eaf0ec,#f8f8f4 65%,#f3eee4);box-shadow:0 12px 34px #172b4908}
+.upload-copy h2{font-family:Georgia,serif;font-size:clamp(30px,3.2vw,40px);line-height:1.18;letter-spacing:-.8px}
+.upload-copy p{font-size:13px;line-height:1.85}
+.upload-form{padding:25px;border-radius:18px;gap:12px}
+.upload-form select,.upload-form input,.upload-form textarea{min-height:44px}
+.dropzone{min-height:138px}
+.site-footer{margin-top:78px;padding-top:64px}
+.footer-inner{gap:48px;padding-bottom:48px}
+.footer-logo{font-family:Georgia,serif;font-weight:600}
+@media(max-width:900px){
+ .nav{min-height:86px;padding:10px 22px}
+ .hero{padding:52px 24px 64px;gap:30px}
+ .hero h1{font-size:clamp(42px,7vw,60px)}
+ .wrap{padding:52px 24px 65px}
+ .inquiry-intro{gap:22px}
+ .categories{gap:12px}
+ .category{min-height:195px;padding:20px}
+ .docs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .doc{min-height:190px}
+ .footer-inner{gap:30px}
+}
+@media(max-width:600px){
+ .nav{min-height:72px;padding:8px 15px;gap:8px}
+ .brand img{width:86px;height:58px;max-width:27vw}
+ .nav-actions{gap:6px}
+ .nav .btn{font-size:10px;padding:8px 9px;border-radius:9px}
+ .btn-member{max-width:150px}
+ .hero{padding:38px 19px 44px;grid-template-columns:1fr;gap:24px}
+ .eyebrow{font-size:9px;letter-spacing:1.7px}
+ .hero h1{font-size:clamp(38px,10vw,48px);letter-spacing:-2.2px;line-height:1.04;margin:12px 0 15px}
+ .hero p{font-size:13px;line-height:1.8}
+ .hero-art{min-height:160px;padding:22px;border-radius:20px}
+ .hero-art strong{font-size:clamp(27px,7vw,34px)}
+ .wrap{padding:42px 16px 52px}
+ .inquiry-intro{gap:18px;margin-bottom:22px}
+ .inquiry-heading h2{font-size:38px;letter-spacing:-1.2px}
+ .inquiry-heading p{font-size:12px;line-height:1.75}
+ .inquiry-tools{padding:12px;border-radius:13px}
+ .inquiry-tools .search{min-height:43px;font-size:12px;padding:10px 11px}
+ .filter-row{grid-template-columns:1fr 1fr;gap:7px}
+ .filter-row #authorFilter{grid-column:1/-1}
+ .categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .category{min-height:174px;padding:14px;border-radius:13px}
+ .category .cat-icon{width:35px;height:35px;margin-bottom:17px;font-size:13px}
+ .category .cat-index{font-size:7px;letter-spacing:1px}
+ .category h3{font-size:17px}
+ .category p{font-size:10px;line-height:1.6}
+ .category[data-cat="all"]{grid-column:1/-1;min-height:125px;padding:16px;gap:12px}
+ .category[data-cat="all"] .cat-icon{width:40px;height:40px;flex-basis:40px}
+ .category[data-cat="all"] h3{font-size:18px}
+ .category[data-cat="all"] p{font-size:10px}
+ .library{margin-top:25px;padding:16px;border-radius:17px}
+ .library-head{align-items:center;margin-bottom:15px;padding-bottom:13px}
+ .library-head h2{font-size:22px}
+ .library-head .count{font-size:10px}
+ .docs{grid-template-columns:1fr;gap:10px}
+ .doc{min-height:0;padding:15px;gap:10px;border-radius:14px}
+ .doc-info strong{font-size:15px}
+ .doc-info small{font-size:9px}
+ .doc-actions{padding-top:10px;gap:6px}
+ .doc-actions button{font-size:10px;padding:8px 10px}
+ .upload-panel{margin-top:25px;padding:18px;gap:18px;border-radius:18px}
+ .upload-copy h2{font-size:29px}
+ .upload-copy p{font-size:12px}
+ .upload-form{padding:15px;border-radius:14px}
+ .dropzone{min-height:115px}
+ .site-footer{margin-top:48px;padding:42px 18px 0}
+ .footer-inner{grid-template-columns:1fr 1fr;gap:24px 16px;padding-bottom:30px}
+ .footer-brand{grid-column:1/-1}
+ .footer-contact{grid-column:1/-1}
+ .footer-links h3,.footer-contact h3{font-size:12px}
+ .footer-links a{font-size:11px}
+ .footer-bottom{font-size:9px;line-height:1.6}
+}
 </style>
 </head>
 <body>
