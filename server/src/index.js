@@ -149,6 +149,21 @@ function adminCsrf(req, res, next) {
 }
 const signMember = id => jwt.sign({ role: 'user' }, process.env.JWT_SECRET, { subject: id, expiresIn: '7d', algorithm: 'HS256' });
 const hashToken = value => createHash('sha256').update(value).digest('hex');
+const blockedEmailDomains = new Set(['example.com','example.net','example.org','example.edu','test.com','test.org','localhost','mailinator.com','mailinator.net','guerrillamail.com','10minutemail.com','tempmail.com','temp-mail.org','temp-mail.io','throwawaymail.com','yopmail.com','getnada.com','emailondeck.com','dispostable.com','sharklasers.com','grr.la','trashmail.com','maildrop.cc','moakt.com','mintemail.com','mohmal.com','fakeinbox.com','mailnesia.com','burnermail.io']);
+function validEmailAddress(value) {
+  if (typeof value !== 'string' || value.length > 254 || /[\\s<>(),;:\\[\\]\\\\]/.test(value)) return false;
+  const parts = value.toLowerCase().split('@');
+  if (parts.length !== 2) return false;
+  const [local, domain] = parts;
+  if (!local || local.length > 64 || !domain || !domain.includes('.') || domain.length > 253) return false;
+  if (!/^[a-z0-9.!#$%&'*+\\/=?^_`{|}~-]+$/i.test(local) || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  const labels = domain.split('.');
+  if (labels.some(label => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) return false;
+  return labels[labels.length - 1].length >= 2 && !blockedEmailDomains.has(domain) && !domain.endsWith('.invalid');
+}
+function strongPassword(value) {
+  return typeof value === 'string' && value.length >= 12 && value.length <= 128 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\\d/.test(value) && /[^A-Za-z0-9]/.test(value);
+}
 const sendEmail = async (to, subject, html) => {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
   const response = await fetch('https://api.resend.com/emails', { method:'POST', headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'}, body:JSON.stringify({from:process.env.EMAIL_FROM,to,subject,html}) });
@@ -167,8 +182,11 @@ app.post('/api/auth/register', authLimit, asyncRoute(async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 80);
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
-  if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || password.length < 10 || password.length > 128) {
-    return res.status(400).json({ error: 'Enter your name, a valid email, and a password between 10 and 128 characters.' });
+  if (name.length < 2 || !validEmailAddress(email)) {
+    return res.status(400).json({ error: 'Enter a valid email address. Temporary, disposable and example/test email domains are not accepted.' });
+  }
+  if (!strongPassword(password)) {
+    return res.status(400).json({ error: 'Password must be 12–128 characters and include uppercase and lowercase letters, a number and a symbol.' });
   }
   try {
     const passwordHash = await bcrypt.hash(password, 12);
@@ -220,7 +238,7 @@ app.post('/api/auth/forgot-password', authLimit, asyncRoute(async(req,res)=>{
 }));
 app.post('/api/auth/reset-password', authLimit, asyncRoute(async(req,res)=>{
   const raw=String(req.body?.token||''), password=typeof req.body?.password==='string'?req.body.password:'';
-  if(!/^[a-f0-9]{64}$/.test(raw)||password.length<10||password.length>128) return res.status(400).json({error:'Use a valid reset link and a password between 10 and 128 characters.'});
+  if(!/^[a-f0-9]{64}$/.test(raw)||!strongPassword(password)) return res.status(400).json({error:'Use a valid reset link and a password of 12–128 characters with uppercase and lowercase letters, a number and a symbol.'});
   const record=await authTokens.findOneAndDelete({tokenHash:hashToken(raw),type:'reset',expiresAt:{$gt:new Date()}});
   if(!record) return res.status(400).json({error:'This reset link is invalid or has expired.'});
   await users.updateOne({_id:record.userId},{$set:{passwordHash:await bcrypt.hash(password,12),passwordChangedAt:new Date()}});
