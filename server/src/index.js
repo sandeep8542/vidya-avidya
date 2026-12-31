@@ -227,14 +227,30 @@ app.post('/api/auth/verify', authLimit, asyncRoute(async (req,res) => {
   const user=await users.findOne({_id:record.userId}); res.json({token:signMember(user._id.toString()),user:{name:user.name,email:user.email}});
 }));
 app.post('/api/auth/forgot-password', authLimit, asyncRoute(async(req,res)=>{
-  const email=String(req.body?.email||'').trim().toLowerCase(), user=await users.findOne({email});
-  if(user && process.env.RESEND_API_KEY && process.env.EMAIL_FROM){
+  const email=String(req.body?.email||'').trim().toLowerCase();
+  if(!email || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({error:'Enter a valid email address.'});
+  }
+  if(!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+    console.error('Password reset unavailable: RESEND_API_KEY or EMAIL_FROM is not configured.');
+    return res.status(503).json({error:'Password reset email is temporarily unavailable. Please contact support.'});
+  }
+  const user=await users.findOne({email});
+  if(user) {
     const raw=randomBytes(32).toString('hex');
+    await authTokens.deleteMany({userId:user._id,type:'reset'});
     await authTokens.insertOne({tokenHash:hashToken(raw),userId:user._id,type:'reset',expiresAt:new Date(Date.now()+60*60*1000)});
     const link=appOrigin+'/reset-password.html?token='+raw;
-    await sendEmail(email,'Reset your Vidya-Avidya password','<p>Use this secure link to reset your password.</p><p><a href="'+link+'">Reset password</a></p><p>This link expires in one hour. If you did not request this, ignore this email.</p>');
+    try {
+      const sent=await sendEmail(email,'Reset your Vidya-Avidya password','<p>Use this secure link to reset your password.</p><p><a href="'+link+'">Reset password</a></p><p>This link expires in one hour. If you did not request this, ignore this email.</p>');
+      if(!sent) throw new Error('Email provider is not configured.');
+    } catch(error) {
+      await authTokens.deleteMany({userId:user._id,type:'reset'});
+      console.error('Password reset email could not be sent:',error.message);
+      return res.status(503).json({error:'We could not send the reset email. Please try again later or contact support.'});
+    }
   }
-  res.json({message:'If an account exists for that email, password reset instructions will be sent.'});
+  res.json({message:'If an account exists for that email, password reset instructions will be sent. Check your inbox and spam folder.'});
 }));
 app.post('/api/auth/reset-password', authLimit, asyncRoute(async(req,res)=>{
   const raw=String(req.body?.token||''), password=typeof req.body?.password==='string'?req.body.password:'';
