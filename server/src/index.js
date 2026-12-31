@@ -151,18 +151,18 @@ const signMember = id => jwt.sign({ role: 'user' }, process.env.JWT_SECRET, { su
 const hashToken = value => createHash('sha256').update(value).digest('hex');
 const blockedEmailDomains = new Set(['example.com','example.net','example.org','example.edu','test.com','test.org','localhost','mailinator.com','mailinator.net','guerrillamail.com','10minutemail.com','tempmail.com','temp-mail.org','temp-mail.io','throwawaymail.com','yopmail.com','getnada.com','emailondeck.com','dispostable.com','sharklasers.com','grr.la','trashmail.com','maildrop.cc','moakt.com','mintemail.com','mohmal.com','fakeinbox.com','mailnesia.com','burnermail.io']);
 function validEmailAddress(value) {
-  if (typeof value !== 'string' || value.length > 254 || /[\\s<>(),;:\\[\\]\\\\]/.test(value)) return false;
+  if (typeof value !== 'string' || value.length > 254 || /[\s<>(),;:\[\]\\]/.test(value)) return false;
   const parts = value.toLowerCase().split('@');
   if (parts.length !== 2) return false;
   const [local, domain] = parts;
   if (!local || local.length > 64 || !domain || !domain.includes('.') || domain.length > 253) return false;
-  if (!/^[a-z0-9.!#$%&'*+\\/=?^_`{|}~-]+$/i.test(local) || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  if (!/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+$/i.test(local) || local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
   const labels = domain.split('.');
   if (labels.some(label => !label || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(label))) return false;
   return labels[labels.length - 1].length >= 2 && !blockedEmailDomains.has(domain) && !domain.endsWith('.invalid');
 }
 function strongPassword(value) {
-  return typeof value === 'string' && value.length >= 12 && value.length <= 128 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\\d/.test(value) && /[^A-Za-z0-9]/.test(value);
+  return typeof value === 'string' && value.length >= 12 && value.length <= 128 && /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9]/.test(value);
 }
 const sendEmail = async (to, subject, html) => {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
