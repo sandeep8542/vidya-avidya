@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify your email · Vidya-Avidya</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#101d38;color:#18243a;font-family:Arial,sans-serif}.panel{width:min(100%,480px);background:#fff;border-radius:22px;padding:38px;box-shadow:0 24px 70px #0003;text-align:center}.mark{font-family:Georgia,serif;font-size:27px;font-weight:700;color:#18243a}.mark span{color:#b99a5b}h1{font:700 27px Georgia,serif;margin:28px 0 12px}p{line-height:1.65;color:#596579}.status{margin:22px 0;padding:14px;border-radius:10px;background:#f2f4f1;color:#344c43}.status.error{background:#fff0ed;color:#8a382e}.btn{display:inline-block;border:0;border-radius:10px;background:#b99a5b;color:#18243a;padding:13px 20px;font-weight:700;text-decoration:none;cursor:pointer}.muted{font-size:13px;margin-top:24px}
+</style>
+</head>
+<body><main class="panel"><div class="mark">Vidya<span>–</span>Avidya</div><h1>Email verification</h1><p>We are confirming that this email address belongs to you.</p><div id="status" class="status" role="status">Verifying your email address…</div><a id="action" class="btn" href="/account.html" style="display:none">Continue to sign in</a><p class="muted">If you did not create this account, you can ignore this page.</p></main>
+<script>
+(async()=>{const status=document.getElementById('status'),action=document.getElementById('action'),token=new URLSearchParams(location.search).get('token');if(!token){status.textContent='The verification link is missing or incomplete.';status.classList.add('error');action.style.display='inline-block';return;}try{const response=await fetch('/api/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})}),data=await response.json();if(!response.ok)throw new Error(data.error||'This verification link is invalid or expired.');if(!data.token)throw new Error('Verification succeeded, but sign-in could not be completed. Please sign in.');localStorage.setItem('va_user',data.token);status.textContent='Your email is verified. Redirecting to your dashboard…';action.textContent='Open dashboard';action.href='/dashboard.html';action.style.display='inline-block';setTimeout(()=>location.replace('/dashboard.html'),900);}catch(error){status.textContent=error.message+' Request a fresh verification email from the sign-in page.';status.classList.add('error');action.style.display='inline-block';}})();
+</script></body></html>
