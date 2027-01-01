@@ -167,7 +167,11 @@ function strongPassword(value) {
 const sendEmail = async (to, subject, html) => {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) return false;
   const response = await fetch('https://api.resend.com/emails', { method:'POST', headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'}, body:JSON.stringify({from:process.env.EMAIL_FROM,to,subject,html}) });
-  if (!response.ok) { console.error('Email provider rejected a message:', response.status); throw new Error('Email delivery is temporarily unavailable.'); }
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 1200);
+    console.error('Email provider rejected a message:', response.status, detail);
+    throw new Error('Email delivery is temporarily unavailable.');
+  }
   return true;
 };
 const signAdmin = () => jwt.sign({ role: 'admin' }, process.env.JWT_SECRET, { subject: 'admin', expiresIn: '8h', algorithm: 'HS256' });
