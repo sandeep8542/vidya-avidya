@@ -67,6 +67,10 @@ app.use(cors({
 app.use(express.json({ limit: '32kb' }));
 app.use('/api', noStore, rateLimit({ windowMs: 900000, limit: 300, standardHeaders: 'draft-7', legacyHeaders: false }));
 app.use(express.static(PUBLIC_DIR, { maxAge: '1h', etag: true }));
+app.get('/collections/:slug', (req, res) => {
+  if (!COLLECTIONS.has(String(req.params.slug || '').toLowerCase())) return res.status(404).sendFile(PUBLIC_DIR + '/index.html');
+  res.sendFile(PUBLIC_DIR + '/collection.html');
+});
 app.get('/', (_req, res) => res.sendFile(PUBLIC_DIR + '/index.html'));
 
 const upload = multer({
