@@ -26,7 +26,7 @@ const configuredMax = Number(process.env.MAX_FILE_MB || 15);
 const MAX_MB = Number.isFinite(configuredMax) ? Math.max(1, Math.min(Math.floor(configuredMax), 20)) : 15;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 const CATS = new Set(['philosophy', 'psychology', 'neuroscience', 'general']);
-const COLLECTIONS = new Set(['upsc','state-psc','ssc','banking','railway','defence','teaching','jee','neet','cuet','gate','cat-mba','clat-law','ugc-net','school-ncert','newspapers','current-affairs','research-papers','books-literature','technology','general-knowledge','career-skills','philosophy','psychology','neuroscience','general']);
+const COLLECTIONS = new Set(['all','upsc','state-psc','ssc','banking','railway','defence','teaching','jee','neet','cuet','gate','cat-mba','clat-law','ugc-net','school-ncert','newspapers','current-affairs','research-papers','books-literature','technology','general-knowledge','career-skills','philosophy','psychology','neuroscience','general']);
 
 const MIME_BY_EXT = {
   pdf: 'application/pdf',
@@ -415,7 +415,7 @@ app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const author = String(req.query.author || '').trim().slice(0, 80);
   const filter = { 'metadata.status': 'approved' };
   if (category && category !== 'all') filter['metadata.category'] = category;
-  if (collection) filter['metadata.collection'] = collection;
+  if (collection && collection !== 'all') filter['metadata.collection'] = collection;
   if (fileType === 'pdf') filter['metadata.mimeType'] = 'application/pdf';
   if (fileType === 'docx') filter['metadata.mimeType'] = MIME_BY_EXT.docx;
   if (fileType === 'image') filter['metadata.mimeType'] = { $in: ['image/jpeg','image/png','image/webp','image/gif','image/bmp'] };
