@@ -182,15 +182,6 @@ app.get('/api/health', asyncRoute(async (_req, res) => {
 }));
 
 const authLimit = rateLimit({ windowMs: 900000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false });
-async function issueVerificationEmail(user) {
-  const raw = randomBytes(32).toString('hex');
-  await authTokens.deleteMany({ userId: user._id, type: 'verify' });
-  await authTokens.insertOne({ tokenHash: hashToken(raw), userId: user._id, type: 'verify', expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) });
-  const link = appOrigin + '/verify-email.html?token=' + raw;
-  const html = '<div style="font-family:Arial,sans-serif;line-height:1.6;color:#17233d;max-width:560px;margin:auto"><h2>Verify your Vidya-Avidya email</h2><p>Hello ' + String(user.name).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + ',</p><p>Confirm that this email address belongs to you to activate your account.</p><p><a href="' + link + '" style="display:inline-block;background:#b99a5b;color:#17233d;padding:12px 20px;text-decoration:none;border-radius:8px;font-weight:bold">Verify email address</a></p><p>This link expires in 24 hours and can be used once. If you did not create this account, ignore this message.</p></div>';
-  const sent = await sendEmail(user.email, 'Verify your Vidya-Avidya account', html);
-  if (!sent) throw new Error('Email delivery is not configured.');
-}
 app.post('/api/auth/register', authLimit, asyncRoute(async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 80);
   const email = String(req.body?.email || '').trim().toLowerCase();
@@ -198,36 +189,18 @@ app.post('/api/auth/register', authLimit, asyncRoute(async (req, res) => {
   if (name.length < 2 || !validEmailAddress(email)) return res.status(400).json({ error: 'Enter a valid email address. Temporary, disposable and example/test email domains are not accepted.' });
   if (!strongPassword(password)) return res.status(400).json({ error: 'Password must be 12–128 characters and include uppercase and lowercase letters, a number and a symbol.' });
   try {
-    const result = await users.insertOne({ name, email, passwordHash: await bcrypt.hash(password, 12), createdAt: new Date(), role: 'user', isVerified: false });
-    const user = { _id: result.insertedId, name, email };
-    try {
-      await issueVerificationEmail(user);
-      return res.status(201).json({ verificationRequired: true, message: 'Account created. Check your inbox and spam folder for a verification link. You must verify your email before signing in.' });
-    } catch (error) {
-      console.error('Registration verification email failed:', error.message);
-      return res.status(503).json({ verificationRequired: true, error: 'Your account was created but the verification email could not be sent. Use Resend verification email below after the email service is configured.' });
-    }
+    const result = await users.insertOne({ name, email, passwordHash: await bcrypt.hash(password, 12), createdAt: new Date(), role: 'user', isVerified: true });
+    return res.status(201).json({ token: signMember(result.insertedId.toString()), user: { name, email } });
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ error: 'An account with this email already exists. If it is not verified, request a new verification email.' });
+    if (error.code === 11000) return res.status(409).json({ error: 'An account with this email already exists.' });
     throw error;
   }
-}));
-app.post('/api/auth/resend-verification', authLimit, asyncRoute(async (req, res) => {
-  const email = String(req.body?.email || '').trim().toLowerCase();
-  if (!validEmailAddress(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
-  const user = await users.findOne({ email, isVerified: { $ne: true } });
-  if (user) {
-    try { await issueVerificationEmail(user); }
-    catch (error) { console.error('Verification resend failed:', error.message); return res.status(503).json({ error: 'We could not send the verification email. Please try again later.' }); }
-  }
-  return res.json({ message: 'If this address has an unverified account, a new verification link has been sent. Check your inbox and spam folder.' });
 }));
 app.post('/api/auth/login', authLimit, asyncRoute(async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const user = await users.findOne({ email });
   if (!user || !await bcrypt.compare(password, user.passwordHash)) return res.status(401).json({ error: 'Incorrect email or password.' });
-  if (user.isVerified !== true) return res.status(403).json({ error: 'Please verify your email address before signing in. Use the resend verification option if the email has not arrived.', verificationRequired: true });
   res.json({ token: signMember(user._id.toString()), user: { name: user.name, email: user.email } });
 }));
 app.get('/api/auth/me', member, asyncRoute(async (req, res) => {
