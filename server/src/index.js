@@ -190,16 +190,10 @@ app.post('/api/auth/register', authLimit, asyncRoute(async (req, res) => {
   }
   try {
     const passwordHash = await bcrypt.hash(password, 12);
-    const verificationRequired = Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
-    const result = await users.insertOne({ name, email, passwordHash, createdAt: new Date(), role: 'user', isVerified: !verificationRequired });
-    if (verificationRequired) {
-      const raw = randomBytes(32).toString('hex');
-      await authTokens.insertOne({ tokenHash: hashToken(raw), userId: result.insertedId, type: 'verify', expiresAt: new Date(Date.now()+24*60*60*1000) });
-      const link = appOrigin + '/verify.html?token=' + raw;
-      await sendEmail(email, 'Verify your Vidya-Avidya account', '<p>Confirm your email address to activate your account.</p><p><a href="'+link+'">Verify email address</a></p><p>This link expires in 24 hours.</p>');
-      return res.status(201).json({ verificationRequired:true, message:'Account created. Check your email for the verification link.' });
-    }
-    return res.status(201).json({ token: signMember(result.insertedId.toString()), user: { name, email }, verificationRequired:false });
+    // Email verification is intentionally not required: account creation must not depend
+    // on a third-party email delivery service. Password reset still uses Resend.
+    const result = await users.insertOne({ name, email, passwordHash, createdAt: new Date(), role: 'user', isVerified: true });
+    return res.status(201).json({ token: signMember(result.insertedId.toString()), user: { name, email } });
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'An account with this email already exists.' });
     throw error;
@@ -210,7 +204,6 @@ app.post('/api/auth/login', authLimit, asyncRoute(async (req, res) => {
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const user = await users.findOne({ email });
   if (!user || !await bcrypt.compare(password, user.passwordHash)) return res.status(401).json({ error: 'Incorrect email or password.' });
-  if (user.isVerified === false) return res.status(403).json({ error: 'Please verify your email before signing in.' });
   res.json({ token: signMember(user._id.toString()), user: { name: user.name, email: user.email } });
 }));
 app.get('/api/auth/me', member, asyncRoute(async (req, res) => {
