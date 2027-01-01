@@ -26,6 +26,8 @@ const configuredMax = Number(process.env.MAX_FILE_MB || 15);
 const MAX_MB = Number.isFinite(configuredMax) ? Math.max(1, Math.min(Math.floor(configuredMax), 20)) : 15;
 const MAX_BYTES = MAX_MB * 1024 * 1024;
 const CATS = new Set(['philosophy', 'psychology', 'neuroscience', 'general']);
+const COLLECTIONS = new Set(['upsc','state-psc','ssc','banking','railway','defence','teaching','jee','neet','cuet','gate','cat-mba','clat-law','ugc-net','school-ncert','newspapers','current-affairs','research-papers','books-literature','technology','general-knowledge','career-skills','philosophy','psychology','neuroscience','general']);
+
 const MIME_BY_EXT = {
   pdf: 'application/pdf',
   jpg: 'image/jpeg',
@@ -398,6 +400,8 @@ app.post('/api/admin/logout', admin, adminCsrf, (_req, res) => {
 app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const category = String(req.query.category || '').toLowerCase();
   if (category && category !== 'all' && !CATS.has(category)) return res.status(400).json({ error: 'Invalid category.' });
+  const collection = String(req.query.collection || '').toLowerCase();
+  if (collection && !COLLECTIONS.has(collection)) return res.status(400).json({ error: 'Invalid collection.' });
   const page = Math.max(1, Math.min(10000, Number(req.query.page) || 1));
   const limit = 30;
   const q = String(req.query.q || '').trim().slice(0, 100);
@@ -407,6 +411,7 @@ app.get('/api/documents', member, asyncRoute(async (req, res) => {
   const author = String(req.query.author || '').trim().slice(0, 80);
   const filter = { 'metadata.status': 'approved' };
   if (category && category !== 'all') filter['metadata.category'] = category;
+  if (collection) filter['metadata.collection'] = collection;
   if (fileType === 'pdf') filter['metadata.mimeType'] = 'application/pdf';
   if (fileType === 'docx') filter['metadata.mimeType'] = MIME_BY_EXT.docx;
   if (fileType === 'image') filter['metadata.mimeType'] = { $in: ['image/jpeg','image/png','image/webp','image/gif','image/bmp'] };
@@ -450,7 +455,9 @@ function validFileSignature(file, extension) {
 app.post('/api/documents', member, upload.single('file'), asyncRoute(async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Choose a file to upload.' });
   const category = String(req.body?.category || '').toLowerCase();
+  const collection = String(req.body?.collection || '').toLowerCase();
   if (!CATS.has(category)) return res.status(400).json({ error: 'Choose a valid subject.' });
+  if (!COLLECTIONS.has(collection)) return res.status(400).json({ error: 'Choose a valid collection for this resource.' });
   const name = req.file.originalname.replace(/[\\/\0]/g, '_').replace(/[\r\n]/g, '').slice(0, 180);
   const extension = name.split('.').pop().toLowerCase();
   if (!MIME_BY_EXT[extension] || MIME_BY_EXT[extension] !== req.file.mimetype || !validFileSignature(req.file, extension)) {
@@ -463,7 +470,7 @@ app.post('/api/documents', member, upload.single('file'), asyncRoute(async (req,
   const safeKeyName = name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 150);
   const storageKey = 'documents/' + id.toString() + '/' + safeKeyName;
   const metadata = {
-    originalName: name, category, mimeType: MIME_BY_EXT[extension], status: 'pending',
+    originalName: name, category, collection, mimeType: MIME_BY_EXT[extension], status: 'pending',
     submittedAt: new Date(), ownerId: req.memberId,
     authorName: String(req.body?.authorName||'').trim().slice(0,80),
     description: String(req.body?.description||'').trim().slice(0,500),
