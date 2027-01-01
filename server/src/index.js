@@ -335,6 +335,32 @@ app.get('/api/admin/members',admin,asyncRoute(async(req,res)=>{
   const list=await users.find({}, {projection:{name:1,email:1,createdAt:1,isVerified:1}}).sort({createdAt:-1}).skip((page-1)*limit).limit(limit).toArray();
   res.json({members:list.map(u=>({id:u._id.toString(),name:u.name,email:u.email,createdAt:u.createdAt,isVerified:u.isVerified!==false}))});
 }));
+app.delete('/api/admin/members/:id',admin,adminCsrf,asyncRoute(async(req,res)=>{
+  if(!validId(req.params.id))return res.status(400).json({error:'Invalid member ID.'});
+  const id=new ObjectId(req.params.id),memberId=id.toString();
+  const user=await users.findOne({_id:id},{projection:{name:1,email:1}});
+  if(!user)return res.status(404).json({error:'Member account not found.'});
+  const owned=await files.find({'metadata.ownerId':memberId}).toArray();
+  // Delete stored objects first. If storage is unavailable, retain the account and metadata
+  // so the administrator can retry without losing track of the user's files.
+  for(const file of owned){
+    if(file.metadata?.storageProvider==='dbbyte'){
+      if(!dbbyteConfigured)return res.status(503).json({error:'DBByte storage is not configured. Account was not deleted.'});
+      await dbbyte.send(new DeleteObjectCommand({Bucket:dbbyteBucket,Key:file.metadata.storageKey}));
+    }else{
+      await bucket.delete(file._id);
+    }
+  }
+  await files.deleteMany({'metadata.ownerId':memberId});
+  await Promise.all([
+    bookmarks.deleteMany({memberId}),
+    downloads.deleteMany({memberId}),
+    downloads.deleteMany({documentId:{$in:owned.map(file=>file._id)}}),
+    authTokens.deleteMany({userId:id})
+  ]);
+  await users.deleteOne({_id:id});
+  res.json({deleted:true,message:'Member account and '+owned.length+' owned submission(s) permanently deleted.'});
+}));
 app.delete('/api/admin/documents/:id',admin,adminCsrf,asyncRoute(async(req,res)=>{
   if(!validId(req.params.id))return res.status(400).json({error:'Invalid document ID.'});
   const id=new ObjectId(req.params.id);const file=await files.findOne({_id:id});if(!file)return res.status(404).json({error:'Document not found.'});
